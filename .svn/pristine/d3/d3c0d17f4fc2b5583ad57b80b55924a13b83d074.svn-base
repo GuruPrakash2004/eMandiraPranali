@@ -1,0 +1,9 @@
+{
+  "host": "103.231.43.48",
+  "port": 16052,
+  "database": "alertsvt",
+  "user": "svtadmin",
+  "password": "svt@123$$",
+  "enabled": false,
+  "default_time": "11:00"
+}

@@ -1,0 +1,292 @@
+/* Global baseline for the e-Mandira redesign. Colours come from theme.js / Mantine vars, not here. */
+:root {
+  --vt-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --vt-line: #eadfd3;
+  --vt-sandal: #fbf6ec;
+  --vt-header: #fffdf8;
+  --vt-surface: #ffffff;
+  --vt-gold-chip: var(--mantine-color-gold-0);
+  --vt-accent: var(--mantine-color-kumkum-7);
+  --vt-badge-ink: var(--mantine-color-kumkum-8);
+  --vt-ink: #2a211c;
+  --vt-has-bg: linear-gradient(160deg, #fffdf6 0%, #fbf0d2 100%);
+}
+
+/* Dark theme: the same logo palette inverted (maroon-brown surfaces, ivory text, gold accents). Never neutral black. */
+:root[data-mantine-color-scheme='dark'] {
+  color-scheme: dark;
+  --vt-line: #4a2626;
+  --vt-sandal: #1c0a0a;
+  --vt-header: #240e0e;
+  --vt-surface: #2a1111;
+  --vt-gold-chip: rgba(244, 225, 166, 0.1);
+  --vt-accent: #f4e1a6;
+  --vt-badge-ink: #f4e1a6;
+  --vt-ink: #f3e7d6;
+  --vt-has-bg: linear-gradient(160deg, #3a1a14 0%, #4a2a18 100%);
+  --mantine-color-gold-0: rgba(244, 225, 166, 0.1);
+  --mantine-color-gold-1: rgba(244, 225, 166, 0.18);
+  --mantine-color-gold-4: #a97f32;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Money and counts line up in columns. */
+.vt-num,
+.mantine-Table-td[data-numeric],
+.mantine-Table-th[data-numeric] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible keyboard focus everywhere (counter staff are keyboard-first). */
+:where(a, button, [role='button'], input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--mantine-color-kumkum-5);
+  outline-offset: 2px;
+}
+
+/* Smooth, short transitions on interactive surfaces. */
+.vt-lift {
+  transition: transform 0.2s var(--vt-ease), box-shadow 0.2s var(--vt-ease), border-color 0.2s var(--vt-ease);
+}
+.vt-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(90, 20, 20, 0.1);
+  border-color: var(--mantine-color-gold-3);
+}
+.vt-lift:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* Entry animation for page content. */
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.vt-rise {
+  animation: vt-rise 0.4s var(--vt-ease) backwards; /* "both" would keep a transform after the animation and break position: fixed children */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-rise,
+  .vt-lift {
+    animation: none;
+    transition: none;
+  }
+  .vt-lift:hover {
+    transform: none;
+  }
+}
+
+:root[data-mantine-color-scheme='dark'] :where(a, button, [role='button'], input, select, textarea, summary):focus-visible {
+  outline-color: #f4e1a6;
+}
+:root[data-mantine-color-scheme='dark'] .vt-lift:hover {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* Logo swaps: dark-text lockup on light, light-text lockup on dark. */
+.vt-logo-on-dark { display: none !important; }
+:root[data-mantine-color-scheme='dark'] .vt-logo-on-dark { display: block !important; }
+:root[data-mantine-color-scheme='dark'] .vt-logo-on-light { display: none !important; }
+
+/* Panchanga: today's day badge reads as a gold chip in the dark theme. */
+:root[data-mantine-color-scheme='dark'] .vt-pg-today .vt-pg-day { background: #f4e1a6; color: #2b0909; }
+
+/* Tabs: active tab is gold in the dark theme (kumkum is too dim on maroon-black). */
+:root[data-mantine-color-scheme='dark'] .mantine-Tabs-tab[data-active] { color: #f4e1a6; border-color: #f4e1a6; }
+:root[data-mantine-color-scheme='dark'] .mantine-Tabs-tab:hover { background: rgba(244, 225, 166, 0.08); }
+
+/* Devotional motion backdrop (components/DevotionalBackdrop.jsx). Stage = any positioned, isolated container. */
+[data-vt-stage] { position: relative; isolation: isolate; }
+[data-vt-stage] .mantine-Card-root:not(.vt-pg-banner) { background: color-mix(in srgb, var(--vt-surface) 86%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.vt-dvbg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; color: #7A1F1F; --pg-spark: #C79A3D; }
+:root[data-mantine-color-scheme='dark'] .vt-dvbg { color: #F4E1A6; --pg-spark: #F4E1A6; }
+.vt-dvbg-halo { position: absolute; left: 50%; top: 18%; width: min(900px, 120vw); aspect-ratio: 1; margin-left: calc(min(900px, 120vw) / -2); border-radius: 50%;
+  background: radial-gradient(circle, rgba(199,154,61,.22) 0%, rgba(199,154,61,.08) 38%, transparent 68%); animation: vt-dvbg-breathe 9s ease-in-out infinite; }
+:root[data-mantine-color-scheme='dark'] .vt-dvbg-halo { background: radial-gradient(circle, rgba(244,225,166,.14) 0%, rgba(244,225,166,.05) 38%, transparent 68%); }
+.vt-dvbg-m { position: absolute; opacity: .17; }
+:root[data-mantine-color-scheme='dark'] .vt-dvbg-m { opacity: .2; }
+.vt-dvbg-m svg { width: 100%; height: 100%; display: block; }
+.vt-dvbg-m1 { width: 620px; height: 620px; right: -170px; top: -120px; animation: vt-dvbg-turn 140s linear infinite; }
+.vt-dvbg-m2 { width: 460px; height: 460px; left: -150px; bottom: 6%; animation: vt-dvbg-turn 110s linear infinite reverse; }
+.vt-dvbg-spark { position: absolute; bottom: -12px; border-radius: 50%; background: var(--pg-spark); box-shadow: 0 0 8px 2px var(--pg-spark); opacity: 0; animation: vt-dvbg-rise linear infinite; }
+@keyframes vt-dvbg-turn { to { transform: rotate(360deg); } }
+@keyframes vt-dvbg-breathe { 0%, 100% { opacity: .7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes vt-dvbg-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .7; } 50% { transform: translate(14px, -50vh); } 90% { opacity: .35; } 100% { transform: translate(-10px, -105vh); opacity: 0; } }
+@media (max-width: 700px) { .vt-dvbg-m1 { width: 360px; height: 360px; right: -140px; } .vt-dvbg-m2 { width: 280px; height: 280px; left: -120px; } }
+@media (prefers-reduced-motion: reduce) { .vt-dvbg-m, .vt-dvbg-halo { animation: none; } .vt-dvbg-spark { display: none; } }
+
+/* Dark-panel gradient stops (the logo maroon). */
+:root { --vt-g1: #6b1a1a; --vt-g2: #5a1414; --vt-g2d: #3e0e0e; --vt-g3: #2b0909; }
+
+/* ShineLogo: sweep clipped to the logo artwork only. */
+.vt-shine { position: relative; display: block; width: fit-content; line-height: 0; }
+.vt-shine > img { display: block; }
+.vt-shine-sweep {
+  position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask-image: var(--vt-shine-src); mask-image: var(--vt-shine-src);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 244, 205, 0.75) 50%, transparent 60%);
+  background-size: 250% 100%; background-position: 150% 0;
+  animation: vt-logo-sweep 6s ease-in-out infinite;
+}
+@keyframes vt-logo-sweep { 0%, 55% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .vt-shine-sweep { animation: none; opacity: 0; } }
+
+/* Very large screens (full-HD and up, 2K, 4K): grow the root size smoothly so text, controls and spacing
+   (all rem-based in Mantine) scale with the display instead of looking tiny. 1920px = 16px, 3840px = ~26px. */
+@media (min-width: 1921px) {
+  html { font-size: clamp(16px, calc(16px + (100vw - 1920px) * 0.0052), 27px); }
+}
+
+/* Softvent credit logo links to softvent.com: gentle lift on hover, visible focus ring. */
+.vt-softvent-link { border-radius: 8px; transition: transform .2s ease, filter .2s ease; }
+.vt-softvent-link:hover { transform: translateY(-2px) scale(1.04); filter: brightness(1.15); }
+.vt-softvent-link:focus-visible { outline: 2px solid #f4e1a6; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .vt-softvent-link { transition: none; } .vt-softvent-link:hover { transform: none; } }
+
+/* Field convention carried over from the legacy screens: red caption = mandatory, blue = read-only. */
+:root { --vt-required-ink: var(--mantine-color-red-7); --vt-readonly-ink: #2f5d8a; }
+:root[data-mantine-color-scheme='dark'] { --vt-required-ink: var(--mantine-color-red-4); --vt-readonly-ink: #8fb8e6; }
+.vt-fld-required .mantine-InputWrapper-label { color: var(--vt-required-ink); }
+.vt-fld-readonly .mantine-InputWrapper-label,
+.vt-fld-readonly .mantine-Input-input { color: var(--vt-readonly-ink); }
+.vt-field-required .mantine-InputWrapper-label { color: var(--vt-required-ink); }
+
+/* Saved / locked values (disabled or read-only inputs) must stay clearly readable, not faded, on every page. */
+.mantine-Input-input[data-disabled],
+.mantine-Input-input:disabled,
+.mantine-Input-input[readonly],
+.mantine-Textarea-input[data-disabled],
+.mantine-Textarea-input:disabled {
+  opacity: 1;
+  color: var(--vt-badge-ink);
+  -webkit-text-fill-color: var(--vt-badge-ink);
+  font-weight: 600;
+  background: var(--vt-gold-chip);
+  border: 1px solid var(--vt-line);
+  cursor: default;
+}
+.mantine-Input-wrapper[data-disabled] .mantine-Input-section,
+.mantine-InputWrapper-root[data-disabled] .mantine-Input-section,
+.mantine-Input-input[data-disabled] ~ .mantine-Input-section { opacity: 1; color: var(--vt-badge-ink); }
+.mantine-Input-input[data-disabled]::placeholder,
+.mantine-Input-input:disabled::placeholder { color: var(--vt-line); -webkit-text-fill-color: var(--vt-line); font-weight: 400; }
+/* Read-only fields keep the blue colour convention (legacy: blue = read-only). */
+.vt-fld-readonly .mantine-Input-input[data-disabled],
+.vt-fld-readonly .mantine-Input-input:disabled { color: var(--vt-readonly-ink); -webkit-text-fill-color: var(--vt-readonly-ink); }
+
+/* Dropdown lists (Select / Autocomplete / Combobox): an opaque surface with a visible border and shadow, in both themes. */
+.mantine-Select-dropdown,
+.mantine-Autocomplete-dropdown,
+.mantine-Combobox-dropdown,
+.mantine-MultiSelect-dropdown {
+  background: var(--vt-surface);
+  border: 1px solid var(--mantine-color-kumkum-4, var(--vt-line));
+  box-shadow: 0 10px 28px rgba(90, 20, 20, 0.22);
+}
+:root[data-mantine-color-scheme='dark'] .mantine-Select-dropdown,
+:root[data-mantine-color-scheme='dark'] .mantine-Autocomplete-dropdown,
+:root[data-mantine-color-scheme='dark'] .mantine-Combobox-dropdown,
+:root[data-mantine-color-scheme='dark'] .mantine-MultiSelect-dropdown {
+  border-color: var(--mantine-color-gold-5, #c79a3d);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* header shortcut icon: a soft shimmer so staff notice the assistant */
+.vt-ask-icon { position: relative; }
+.vt-ask-icon::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; border: 1px solid var(--vt-accent); opacity: 0; animation: ad-ping 3.2s ease-out 1.5s 2; pointer-events: none; }
+@keyframes ad-ping { 0% { opacity: 0.7; transform: scale(0.9); } 100% { opacity: 0; transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .vt-ask-icon::after { animation: none; } }
+
+/* Bottom action ribbon of entry / master screens: fixed to the viewport bottom (even on short pages), no gap, no padding below it.
+   The wrapper stays in the page flow as a spacer so the last card is never hidden behind the bar. */
+.vt-action-bar {
+  height: 84px;
+  margin-top: var(--mantine-spacing-md);
+}
+.vt-action-bar-card {
+  position: fixed;
+  bottom: 0;
+  left: var(--app-shell-navbar-offset, 0px);
+  right: 0;
+  z-index: 5;
+  border-top: 1px solid var(--vt-line);
+  background: var(--vt-surface);
+  border-radius: 0;
+  box-shadow: 0 -4px 14px rgba(43, 9, 9, 0.1);
+  padding-inline: var(--app-shell-padding, 16px);
+}
+
+/* Additional Information / footer blocks: caption on the left, value on the right. */
+.vt-inline-fields .mantine-InputWrapper-root,
+.vt-inline-fields .mantine-Checkbox-root {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+}
+.vt-inline-fields .mantine-InputWrapper-label { grid-column: 1; grid-row: 1; margin: 0; }
+.vt-inline-fields .mantine-InputWrapper-root > :not(label) { grid-column: 2; }
+.vt-inline-fields .mantine-InputWrapper-description,
+.vt-inline-fields .mantine-InputWrapper-error { grid-column: 2; }
+@media (max-width: 575px) {
+  .vt-inline-fields .mantine-InputWrapper-root { grid-template-columns: minmax(0, 1fr); }
+  .vt-inline-fields .mantine-InputWrapper-label,
+  .vt-inline-fields .mantine-InputWrapper-root > :not(label) { grid-column: 1; grid-row: auto; }
+}
+
+/* Right side of an entry screen's title row (bill no and date): flush to the right edge on every screen. */
+.vt-header-right { margin-left: auto; }
+
+/* A locked bill date (saved record, or the date is fixed by the document rules) must stay clearly readable, not greyed out. */
+.vt-docdate-locked .mantine-DateInput-input,
+.vt-docdate-locked input {
+  opacity: 1 !important;
+  color: var(--vt-badge-ink, #5A1414) !important;
+  -webkit-text-fill-color: var(--vt-badge-ink, #5A1414) !important;
+  background: var(--vt-gold-chip) !important;
+  border: 1px solid var(--vt-line) !important;
+  font-weight: 700;
+}
+
+/* Any remaining browser print (window.print) prints the report area only: the app shell is hidden. */
+@media print {
+  .mantine-AppShell-header, .mantine-AppShell-navbar, .vt-action-bar, .vt-action-bar-card { display: none !important; }
+  .mantine-AppShell-main { padding: 0 !important; }
+  body { background: #fff !important; }
+}
+
+/* New-entry ribbon carries every button, so it is set a little tighter to stay on one line. */
+.vt-bar-compact .mantine-Button-root { height: 34px; padding-inline: 12px; font-size: 14px; }
+.vt-bar-compact .mantine-ActionIcon-root { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+.vt-bar-compact .mantine-Button-root, .vt-bar-compact .mantine-ActionIcon-root { flex-shrink: 0; }
+
+/* Date pickers (components/ui/AppDates.jsx): today's cell is a gold chip with a ring, and the day is spelled out under the month grid.
+   --vt-today-text is set from JS ("Today: Monday, 09/11/2026") and renewed at midnight. */
+.mantine-Popover-dropdown [data-today][data-highlight-today]:not([data-selected]):not([data-in-range]) {
+  background: var(--vt-gold-chip);
+  color: var(--vt-accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--vt-accent);
+}
+.mantine-Popover-dropdown:has(.mantine-DatePickerInput-month, .mantine-DateInput-month)::after {
+  content: var(--vt-today-text, '');
+  display: block;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vt-line);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vt-accent);
+}

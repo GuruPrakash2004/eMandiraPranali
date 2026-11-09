@@ -1,0 +1,1 @@
+import{i as s,p as a,f as e}from"./index-UF8HnpKN.js";const r=()=>e("/alertify/config"),f=()=>e("/alertify/settings"),l=t=>s("/alertify/test",t),o=t=>a("/alertify/settings",t),n=t=>s("/alertify/alerts",t);export{f as a,n as c,r as g,o as s,l as t};

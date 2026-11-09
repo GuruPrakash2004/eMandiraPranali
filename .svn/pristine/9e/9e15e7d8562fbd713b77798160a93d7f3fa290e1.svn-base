@@ -1,0 +1,11 @@
+import{c as e}from"./index-UF8HnpKN.js";/**
+ * @license lucide-react v1.55.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const o={name:"chevron-first",size:24,node:[["path",{d:"m17 18-6-6 6-6",key:"1yerx2"}],["path",{d:"M7 6v12",key:"1p53r6"}]]};o.node;const t=e(o);/**
+ * @license lucide-react v1.55.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const a={name:"chevron-last",size:24,node:[["path",{d:"m7 18 6-6-6-6",key:"lwmzdw"}],["path",{d:"M17 6v12",key:"1o0aio"}]]};a.node;const s=e(a);export{s as C,t as a};

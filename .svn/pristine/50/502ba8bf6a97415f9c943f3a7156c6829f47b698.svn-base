@@ -1,0 +1,40 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+pydantic-settings==2.5.2
+SQLAlchemy==2.0.35
+pymssql==2.4.4
+PyMySQL==1.1.1  # for DB_ENGINE=mysql (fresh sample schema, local dev)
+# pyodbc is optional — only needed if DB_ENGINE=pyodbc (Windows/prod with the
+# real ODBC Driver 18 installed). It needs unixODBC headers to build on
+# macOS/Linux dev machines, so it is NOT installed by default:
+#   pip install pyodbc==5.1.0
+pyodbc==5.1.0; sys_platform == "win32"
+
+python-jose[cryptography]==3.3.0
+passlib[argon2]==1.7.4
+pycryptodome==3.20.0
+python-multipart==0.0.9
+httpx==0.27.2
+xlwt==1.3.0
+xlrd==2.0.2
+PyMuPDF==1.24.11  # rasterises the Crystal service's PDF into PNG pages for the local Print Agent
+simpleeval==0.9.13
+python-dotenv==1.0.1
+pytest==8.3.3
+pytest-asyncio==0.24.0
+
+# Ask the Data (local text-to-SQL). vanna is installed --no-deps (its pinned old chromadb needs a C++ compiler):
+#   pip install --no-deps vanna==0.7.9
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+vanna==0.7.9 ; python_version < "0"   # documented only; see note above
+chromadb>=1.0
+transformers>=4.44
+accelerate>=0.33
+pandas
+plotly
+tabulate
+sqlparse
+kaleido
+flask
+anthropic

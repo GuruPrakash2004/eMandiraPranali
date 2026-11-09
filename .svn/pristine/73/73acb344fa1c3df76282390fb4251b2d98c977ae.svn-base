@@ -1,0 +1,1 @@
+import{a as r}from"./vendor-query-DmJHtjmq.js";import{ad as s}from"./index-UF8HnpKN.js";function i(e){return r({queryKey:["prefixes",e],queryFn:()=>s(e),enabled:!!e,staleTime:30*6e4})}export{i as u};

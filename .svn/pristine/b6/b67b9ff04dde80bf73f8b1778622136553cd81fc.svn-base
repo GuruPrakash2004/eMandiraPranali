@@ -1,0 +1,10 @@
+{
+  "db_engine": "pyodbc",
+  "db_driver_odbc": "",
+  "db_server": "192.168.1.33",
+  "db_port": null,
+  "db_name": "vTempleThimmaraya",
+  "db_user": "sa",
+  "db_password": "svt123",
+  "db_trust_cert": "yes"
+}

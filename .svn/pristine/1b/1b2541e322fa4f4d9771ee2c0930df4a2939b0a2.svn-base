@@ -1,0 +1,1 @@
+import{r as i}from"./vendor-react-CMjjuKNR.js";import{B as s}from"./ListingGrid-DsKeYbj1.js";function o(r,t){return i.useCallback(e=>s({docId:r,recordId:e,openDialog:t}),[r,t])}export{o as u};
