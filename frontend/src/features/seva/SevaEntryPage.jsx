@@ -9,7 +9,7 @@ import GroupSevaModal from './GroupSevaModal'
 import DocNavBar from '../../components/ui/DocNavBar'
 import { Badge, Button, Card, Checkbox, Group, NumberInput, Stack, Table, Text, TextInput, Title, ActionIcon } from '@mantine/core'
 import { DateInput } from '../../components/ui/AppDates'
-import { Trash2, Search, Receipt, CalendarPlus, CalendarRange, Users, Copy } from 'lucide-react'
+import { Trash2, Search, Receipt, CalendarPlus, CalendarRange, Users, Copy, Printer } from 'lucide-react'
 import dayjs from 'dayjs'
 import { notifications } from '@mantine/notifications'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -74,6 +74,8 @@ export default function SevaEntryPage() {
   const [lastSaved, setLastSaved] = useState(null)
   const [extraSevas, setExtraSevas] = useState([]) // more sevas for this devotee: [{ id, label, rate }], each saved as its own bill
   const [batch, setBatch] = useState([]) // the bills of the last multi-seva save
+  const [mainSevaName, setMainSevaName] = useState('') // the Seva on the form, for the split-share table
+  const [siblings, setSiblings] = useState([]) // the other bills saved together with the open one (More sevas, saved view)
   const [pickOpen, setPickOpen] = useState(false)
   const [groupOpen, setGroupOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
@@ -85,6 +87,7 @@ export default function SevaEntryPage() {
   const [viewMonth, setViewMonth] = useState(new Date())
   const [viewNo, setViewNo] = useState('')
   const [printFor, setPrintFor] = useState(null)
+  const [printRest, setPrintRest] = useState([]) // the other bills of the entry, shown and printed together with `printFor` in one preview
   const [printOption, setPrintOption] = useState(null) // the Options-menu format the preview should open on (null = the user's last / the default)
   const [regular, setRegular] = useState(false) // legacy "Regular Devotee" tick (TrnHdrSEVA.RegularD)
   const rules = useDocRules(DOC_ID)
@@ -148,7 +151,11 @@ export default function SevaEntryPage() {
     let live = true
     mastersApi
       .getMasterRow(SEVA_MASTER_DOC_ID, values.SVAID)
-      .then((row) => live && setRate(Number(row?.AMT) || 0))
+      .then((row) => {
+        if (!live) return
+        setRate(Number(row?.AMT) || 0)
+        setMainSevaName(String(row?.SVANAME || '').trim())
+      })
       .catch(() => live && setRate(0))
     return () => {
       live = false
@@ -253,6 +260,7 @@ export default function SevaEntryPage() {
       fillFromSeva(l, { withDates: true })
       setSplitParts(splitFromSaved(l.split_payments))
       setSplitOn((l.split_payments || []).length > 1)
+      sevaApi.getSiblings(id).then(setSiblings).catch(() => setSiblings([]))
       setIdle(false) // a record is open: leave the "cancelled, nothing open" state
       setViewId(id)
       setEditing(false)
@@ -277,6 +285,7 @@ export default function SevaEntryPage() {
     // the one value carried over is the Sannidhi
     setValues((cur) => (cur.SANNIDHIID ? { SANNIDHIID: cur.SANNIDHIID } : {}))
     setExtraSevas([])
+    setSiblings([])
     setBatch([])
     setRegular(false)
     setRateEdit({ svaid: 0, value: '' })
@@ -301,6 +310,7 @@ export default function SevaEntryPage() {
     setAttempted(false)
     setValues({}) // no resetKey bump here: the Designer defaults come back only when New is pressed
     setExtraSevas([])
+    setSiblings([])
     setBatch([])
     setLastSaved(null)
     setRegular(false)
@@ -384,7 +394,8 @@ export default function SevaEntryPage() {
       }
       const res = await sevaApi.createSeva(body)
       const bills = res.bills || null // several sevas: one bill each
-      const result = bills ? bills[bills.length - 1] : res
+      // several bills: the first one is the Seva chosen on the form (the extras follow it), so that is the one kept on screen
+      const result = bills ? bills[0] : res
       alertify.afterSave({ 'Doc No': (bills ? bills[0] : res).seva_no }) // the Alertify reminder asked for before saving; it never blocks the bill
       setLastSaved(result)
       setBatch(bills || [])
@@ -392,7 +403,7 @@ export default function SevaEntryPage() {
       if (bills) {
         // one print dialog cannot serve several bills: print each (silently when a print agent is set up), else use the panel's Print buttons
         if (mode === 'print') for (const b of bills) await directPrint(b.seva_id)
-        else if (mode === 'auto') bills.forEach((b, i) => handleAfterSave({ docId: DOC_ID, recordId: b.seva_id, openDialog: i === bills.length - 1 ? setPrintFor : () => {} }))
+        else if (mode === 'auto') bills.forEach((b, i) => handleAfterSave({ docId: DOC_ID, recordId: b.seva_id, openDialog: i === bills.length - 1 ? () => openPrint(bills.map((x) => x.seva_id)) : () => {} }))
       } else if (mode === 'print') directPrint(result.seva_id)
       else if (mode !== 'save') handleAfterSave({ docId: DOC_ID, recordId: result.seva_id, openDialog: setPrintFor })
       notifications.show({ message: bills ? `${bills.length} sevas saved successfully!` : 'Data saved successfully!', color: 'teal' })
@@ -415,28 +426,41 @@ export default function SevaEntryPage() {
   // The Options drop-down lists this screen's print formats (UtlOption); each one acts on its own Print Click, like the legacy ribbon:
   // D = print straight away, anything else = open the preview / print window on that format.
   const { data: printFormats = [] } = useQuery({ queryKey: ['print-formats', DOC_ID], queryFn: () => loadFormats(DOC_ID), staleTime: 60_000 })
+  function openPrint(ids) {
+    setPrintRest(ids.slice(1))
+    setPrintFor(ids[0])
+  }
   async function printWithFormat(format) {
     if (!viewId) return notifications.show({ message: 'Open a saved seva first (Find, List or the arrows), then choose a print option', color: 'yellow' })
+    const ids = [viewId] // an opened bill prints on its own; the bills of a fresh multi-seva save print together from the saved panel
     setPrintOption(format?.option_name || null) // the preview window opens on the very format that was clicked (3 Inch, A4, ...)
-    if (!format) return setPrintFor(viewId)
+    if (!format) return openPrint(ids)
     try {
       await rememberFormat(DOC_ID, format.option_name)
       // keep the cached list in step with the saved choice, so the ribbon's Print button and the next preview start on it too
       queryClient.setQueryData(['print-formats', DOC_ID], (list) => (Array.isArray(list) ? list.map((f) => ({ ...f, selected: f.option_name === format.option_name, preferred: f.option_name === format.option_name })) : list))
       if (String(format.click_operation || '').toUpperCase() === 'D' && format.available) {
-        notifications.show({ message: await printNow({ docId: DOC_ID, recordId: viewId, format }), color: 'teal' })
-      } else setPrintFor(viewId)
+        for (const id of ids) notifications.show({ message: await printNow({ docId: DOC_ID, recordId: id, format }), color: 'teal' })
+      } else openPrint(ids)
     } catch (err) {
       notifications.show({ title: 'Could not print', message: await printErrorMessage(err), color: 'red' })
-      setPrintFor(viewId)
+      openPrint(ids)
     }
+  }
+  function closePrint() {
+    setPrintFor(null)
+    setPrintRest([])
+    setPrintOption(null)
   }
   useDocShortcuts({
     onSave: () => !idle && (!viewId || editing) && onSave('auto'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => lastSaved && setPrintFor(lastSaved.seva_id),
-    onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('auto')),
+    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && openPrint(batch.length > 1 ? batch.map((b) => b.seva_id) : [lastSaved.seva_id])),
+    onDirectPrint: async () => {
+      if (!viewId) return !idle && onSave('auto')
+      directPrint(viewId)
+    },
   })
 
   // a small panchanga marker on the calendar days that have an event
@@ -510,6 +534,8 @@ export default function SevaEntryPage() {
                 total={totalAmt}
                 readOnly={readOnly}
                 refModes={refModes}
+                fallbackAccount={values.LEDID && String(values.PAYMENT || '').toUpperCase() === 'CASH' ? { led_id: Number(values.LEDID), label: '' } : null}
+                bills={!viewId && extraSevas.length ? [{ label: mainSevaName || 'Main seva', amount: mainAmount }, ...extraSevas.map((x) => ({ label: x.label, amount: (Number(x.rate) || 0) * dates.length }))] : []}
                 onMain={(m) => setValues((cur) => ({ ...cur, PAYMENT: m.mode, LEDID: m.led_id, REFNO: m.ref_no || '', ...(String(m.mode).toUpperCase() === 'CHEQUE' ? { CHQNO: m.ref_no || '', CHQDATE: m.chq_date || '', BANKNAME: m.bank_name || '' } : {}) }))}
               />
               <Checkbox mt="md" label="Regular Devotee" color="kumkum" styles={{ input: { border: '2px solid var(--vt-badge-ink)', cursor: 'pointer' }, label: { fontWeight: 600, cursor: 'pointer' } }} checked={regular} disabled={readOnly} onChange={(e) => setRegular(e.currentTarget.checked)} />
@@ -533,8 +559,19 @@ export default function SevaEntryPage() {
               )}
             </Card>
 
-            {!viewId && values.SVAID && (
-              <ExtraSevas docId={DOC_ID} sevaMasterDocId={SEVA_MASTER_DOC_ID} mainId={values.SVAID} ctx={values} value={extraSevas} onChange={setExtraSevas} />
+            {(viewId ? !editing : values.SVAID) && (
+              <ExtraSevas
+                docId={DOC_ID}
+                sevaMasterDocId={SEVA_MASTER_DOC_ID}
+                mainId={values.SVAID}
+                ctx={values}
+                mode={!viewId ? 'new' : 'view'}
+                value={extraSevas}
+                onChange={setExtraSevas}
+                daysCount={dates.length}
+                saved={siblings}
+                onOpenBill={viewRecord}
+              />
             )}
 
             <Card withBorder p="lg">
@@ -647,6 +684,7 @@ export default function SevaEntryPage() {
                 ...(!viewId && extraSevas.length ? [{ label: 'Sevas (one bill each)', value: extraSevas.length + 1 }] : []),
                 ...(!viewId && nextNo ? [{ label: 'Bill no (on save)', value: nextNo.print_no || nextNo.seva_no }] : []),
                 ...(viewId ? [{ label: editing ? 'Editing bill no' : 'Bill no', value: viewNo }] : []),
+                ...(viewId && siblings.length ? [{ label: 'Entry', value: `Bill ${[viewId, ...siblings.map((x) => x.SEVAID)].sort((a, b) => a - b).indexOf(viewId) + 1} of ${siblings.length + 1}` }] : []),
                 ...(paymentLabel ? [{ label: 'Payment', value: paymentLabel }] : []),
               ]}
               total={formatINR(totalAmt)}
@@ -659,17 +697,23 @@ export default function SevaEntryPage() {
             {lastSaved && batch.length > 1 ? (
               <SavedPanel
                 lines={batch.flatMap((b) => [`${b.seva_name}`, `Seva ${b.seva_no}${b.receipt_no ? ` - Receipt ${b.receipt_no}` : ''}`])}
-                extra={batch.map((b) => (
-                  <Button key={b.seva_id} fullWidth mt={6} size="xs" variant="light" color="kumkum" onClick={() => setPrintFor(b.seva_id)}>
-                    Print {b.seva_no}
-                  </Button>
-                ))}
+                extra={[
+                  <Button key="all" fullWidth mt="sm" size="xs" color="kumkum" leftSection={<Printer size={14} />} onClick={() => openPrint(batch.map((b) => b.seva_id))}>
+                    Print all {batch.length} bills
+                  </Button>,
+                  ...batch.map((b) => (
+                    <Button key={b.seva_id} fullWidth mt={6} size="xs" variant="light" color="kumkum" onClick={() => setPrintFor(b.seva_id)}>
+                      Print {b.seva_no}
+                    </Button>
+                  )),
+                ]}
               />
             ) : lastSaved && (
               <SavedPanel lines={[`Seva ${lastSaved.seva_no}`, ...(lastSaved.receipt_no ? [`Receipt ${lastSaved.receipt_no}`] : [])]} onPrint={() => setPrintFor(lastSaved.seva_id)} />
             )}
             <RecentCard
               docId={DOC_ID}
+              onLoad={(id) => { if (!editing || id === viewId) viewRecord(id); else notifications.show({ message: "Save or cancel the edit before opening another bill", color: "yellow" }) }}
               title="Recent sevas"
               icon={Receipt}
               loading={recentLoading}
@@ -694,7 +738,7 @@ export default function SevaEntryPage() {
       {alertify.modal}
       <GroupSevaModal opened={groupOpen} onClose={() => setGroupOpen(false)} fields={fieldsPayload()} docDate={isoDate(docDate)} dates={dates} onDone={() => { refetch(); setDates(todayDates()); setDatesPicked(false) }} />
       <SevakartharuModal opened={pickOpen} onClose={() => setPickOpen(false)} onPick={applyDevotee} initialName={values.KNAME || ''} />
-      <PrintPickerModal opened={Boolean(printFor)} onClose={() => { setPrintFor(null); setPrintOption(null) }} docId={DOC_ID} recordId={printFor} title="Seva Receipt" initialOption={printOption} />
+      <PrintPickerModal opened={Boolean(printFor)} onClose={closePrint} docId={DOC_ID} recordId={printFor} moreIds={printRest} title={printRest.length ? `Seva Receipt (${printRest.length + 1} bills)` : 'Seva Receipt'} initialOption={printOption} />
     </Stack>
   )
 }

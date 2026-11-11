@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import ReportPrintButtons from '../../components/ui/ReportPrint'
-import { Button, Card, Checkbox, Group, MultiSelect, Radio, Stack } from '@mantine/core'
+import { Button, Card, Checkbox, Group, Radio, Stack, Text } from '@mantine/core'
+import MultiSelectModal from '../../components/ui/MultiSelectModal'
 import { DatePickerInput } from '../../components/ui/AppDates'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, FileSpreadsheet, Printer, X } from 'lucide-react'
@@ -11,6 +12,8 @@ import * as reportsApi from '../../api/endpoints/reports'
 import ScaleGrid from '../../components/ui/ScaleGrid'
 import { downloadXls } from '../../utils/xls'
 import { isoDate } from '../../utils/format'
+import { exportValue } from '../../utils/reportCells'
+import useOpenDocument from '../../hooks/useOpenDocument'
 
 const n2 = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const drcr = (v, kind) => {
@@ -27,6 +30,7 @@ const drcr = (v, kind) => {
  */
 export default function PartyGLPanel() {
   const navigate = useNavigate()
+  const openDoc = useOpenDocument()
   const [from, setFrom] = useState(dayjs().month() >= 3 ? dayjs().month(3).startOf('month').toDate() : dayjs().subtract(1, 'year').month(3).startOf('month').toDate())
   const [to, setTo] = useState(new Date())
   const [mode, setMode] = useState('detail')
@@ -34,6 +38,7 @@ export default function PartyGLPanel() {
   const [kind, setKind] = useState(['customer', 'supplier', 'ledger'].includes(searchParams.get('kind')) ? searchParams.get('kind') : 'supplier')
   const [multi, setMulti] = useState(false)
   const [picked, setPicked] = useState([])
+  const [pickOpen, setPickOpen] = useState(false)
   const [hideZero, setHideZero] = useState(true)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -58,7 +63,7 @@ export default function PartyGLPanel() {
     () =>
       mode === 'summary'
         ? [
-            { key: 'code', label: `${label} Code`, width: 200 },
+            { key: 'code', label: `${label} Code`, width: 270 },
             { key: 'group', label: `${label} Group`, width: 160 },
             { key: 'name', label: `${label} Name`, width: 260 },
             { key: 'op_bal', label: 'OP Balance', width: 140, num: true, render: (r) => drcr(r.op_bal, kind) },
@@ -67,11 +72,12 @@ export default function PartyGLPanel() {
             { key: 'balance', label: 'Balance', width: 140, num: true, render: (r) => drcr(r.balance, kind) },
           ]
         : [
-            { key: 'code', label: `${label} Code`, width: 200 },
+            { key: 'code', label: `${label} Code`, width: 270 },
+            { key: 'group', label: `${label} Group`, width: 150 },
             { key: 'name', label: `${label} Name`, width: 220 },
-            { key: 'trn_date', label: 'Date', width: 100, render: (r) => (r.trn_date ? dayjs(r.trn_date).format('DD-MMM-YYYY') : '') },
+            { key: 'trn_date', label: 'Doc Date', width: 110, render: (r) => (r.trn_date ? dayjs(r.trn_date).format('DD-MMM-YYYY') : '') },
             { key: 'doc_type', label: 'Doc Type', width: 100 },
-            { key: 'trn_no', label: 'Trn No', width: 120 },
+            { key: 'trn_no', label: 'Doc No.', width: 120 },
             { key: 'narration', label: 'Narration', width: 280 },
             { key: 'dr', label: 'Dr. Amt', width: 130, num: true, render: (r) => n2(r.dr) },
             { key: 'cr', label: 'Cr. Amt', width: 130, num: true, render: (r) => n2(r.cr) },
@@ -81,8 +87,28 @@ export default function PartyGLPanel() {
   )
   const rows = useMemo(() => {
     if (!result) return []
-    const out = [...result.rows.map((r, i) => ({ ...r, _key: i }))]
-    if (out.length) out.push({ _kind: 'total', _key: 'total', code: 'Grand Total', ...(result.mode === 'summary' ? { op_bal: result.totals.op_bal, balance: result.totals.balance } : {}), dr: result.totals.dr, cr: result.totals.cr })
+    let out = result.rows.map((r, i) => ({ ...r, _key: i }))
+    if (result.mode === 'detail') {
+      // legacy Subtotal on the party column: a "Total- <party>" line after each party's postings
+      const withTotals = []
+      let sdr = 0
+      let scr = 0
+      out.forEach((r, i) => {
+        withTotals.push(r)
+        sdr += r.dr || 0
+        scr += r.cr || 0
+        if (!out[i + 1] || out[i + 1].code !== r.code) {
+          withTotals.push({ _kind: 'subtotal', _key: `t${i}`, code: `Total- ${r.code}`, dr: sdr, cr: scr })
+          sdr = 0
+          scr = 0
+        }
+      })
+      out = withTotals
+    }
+    if (out.length) {
+      const bal = result.mode === 'detail' ? (result._kind === 'supplier' ? result.totals.cr - result.totals.dr : result.totals.dr - result.totals.cr) : result.totals.balance
+      out.push({ _kind: 'total', _key: 'total', code: 'GrandTotal', ...(result.mode === 'summary' ? { op_bal: result.totals.op_bal } : {}), balance: bal, dr: result.totals.dr, cr: result.totals.cr })
+    }
     return out
   }, [result])
 
@@ -103,19 +129,32 @@ export default function PartyGLPanel() {
             </Radio.Group>
             <Button color="kumkum" leftSection={<Eye size={16} />} loading={loading} onClick={view}>View</Button>
           </Group>
-          <Checkbox color="kumkum" label="Select Multiple Accounts" checked={multi} onChange={(e) => { setMulti(e.currentTarget.checked); setPicked([]) }} />
-          {multi && (
-            <MultiSelect aria-label="Accounts" placeholder={accounts.length ? 'Select accounts' : `No ${label.toLowerCase()} accounts in this database`} searchable clearable data={accounts.map((a) => ({ value: String(a.id), label: `${a.name} · ${a.grp}` }))} value={picked} onChange={setPicked} />
+          <Checkbox color="kumkum" label="Select Multiple Accounts" checked={multi} onChange={(e) => { const on = e.currentTarget.checked; setMulti(on); setPicked([]); setPickOpen(on) }} />
+          {multi && picked.length > 0 && (
+            <Group gap="sm">
+              <Text size="sm">{picked.length} {label.toLowerCase()} account(s) selected</Text>
+              <Button variant="subtle" size="compact-sm" color="kumkum" onClick={() => setPickOpen(true)}>Change</Button>
+            </Group>
           )}
+          <MultiSelectModal
+            opened={pickOpen}
+            onClose={() => { setPickOpen(false); if (!picked.length) setMulti(false) }}
+            onApply={(ids) => { setPicked(ids); setPickOpen(false); if (!ids.length) setMulti(false) }}
+            title={`Select [Multiple] ${label}`}
+            nameLabel={`${label} Name`}
+            groupLabel={`${label} Group`}
+            items={accounts.map((a) => ({ id: a.id, name: a.name, group: a.grp }))}
+            value={picked}
+          />
         </Stack>
       </Card>
 
-      <ScaleGrid columns={columns} rows={rows} loading={loading} emptyTitle={result ? 'No records' : 'Press View'} emptyHint={result ? 'Nothing was posted for these accounts in this period.' : 'Choose the options and press View.'} footer={result ? `${result.count} line(s)` : undefined} />
+      <ScaleGrid columns={columns} rows={rows} loading={loading} onRowDoubleClick={(r) => (result?.mode === 'detail' && !r._kind && r.doc_id ? openDoc({ docType: r.doc_type, trnId: r.doc_id }) : null)} emptyTitle={result ? 'No records' : 'Press View'} emptyHint={result ? 'Nothing was posted for these accounts in this period.' : 'Choose the options and press View.'} footer={result ? `${result.count} line(s)${result.mode === 'detail' ? ' · double-click a line to open its document' : ''}` : undefined} />
 
       <Group justify="space-between" wrap="wrap">
         <Group gap="sm">
           <ReportPrintButtons title="General Ledger" period={`Period From ${dayjs(from).format('DD/MM/YYYY')} To ${dayjs(to).format('DD/MM/YYYY')}`} columns={columns} rows={rows} hotkey />
-          <Button variant="light" color="kumkum" leftSection={<FileSpreadsheet size={16} />} disabled={!rows.length} onClick={() => downloadXls('General Ledger.xls', rows, columns.map((c) => ({ label: c.label, value: (r) => (c.render ? c.render(r) : r[c.key]) })))}>Excel</Button>
+          <Button variant="light" color="kumkum" leftSection={<FileSpreadsheet size={16} />} disabled={!rows.length} onClick={() => downloadXls('General Ledger.xls', rows, columns.map((c) => ({ label: c.label, value: (r) => exportValue(c, r) })))}>Excel</Button>
           <Checkbox color="kumkum" label="Do Not Show the Party having Zero value" checked={hideZero} onChange={(e) => setHideZero(e.currentTarget.checked)} />
         </Group>
         <Button variant="default" leftSection={<X size={16} />} onClick={() => navigate(-1)}>Close</Button>

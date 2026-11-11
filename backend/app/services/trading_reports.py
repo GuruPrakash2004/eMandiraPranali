@@ -261,7 +261,7 @@ def availability(conn: Connection) -> dict:
     }
 
 
-def party_outstanding_detail(conn: Connection, *, party: str, to_date: date, ac_ids: list[int] | None = None) -> dict:
+def party_outstanding_detail(conn: Connection, *, party: str, to_date: date, ac_ids: list[int] | None = None, group_ids: list[int] | None = None) -> dict:
     """Detailed (bill-wise) outstanding - legacy ShowDtl runs the stored procedure mSP_RptAccBillWisePend_Cust / _Supp
     with @mDate and filters the rows to the chosen parties. A client database without that procedure cannot run it
     (the legacy program fails the same way)."""
@@ -269,6 +269,18 @@ def party_outstanding_detail(conn: Connection, *, party: str, to_date: date, ac_
     if cfg is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "party must be C (customer) or S (supplier)")
     proc = "mSP_RptAccBillWisePend_" + ("Cust" if party == "C" else "Supp")
+    if group_ids:  # legacy "Select Customer/Supplier Group": keep the parties of those groups (and of the chosen parties, if any)
+        from app.services import party_reports
+
+        ctx = party_reports._kind(conn, "receivable" if party == "C" else "payable")
+        if "missing" not in ctx and ctx.get("group"):
+            params: dict = {}
+            ph = party_reports._in("g", group_ids, params)
+            in_group = {int(r[0]) for r in conn.execute(text(f"SELECT a.AcLedID FROM MstAcLed a JOIN {ctx['table']} p ON a.LedMstID = p.{ctx['id']} WHERE p.{ctx['group_col']} IN ({ph})"), params)}
+            chosen = {int(a) for a in ac_ids or []}
+            ac_ids = sorted(in_group & chosen) if chosen else sorted(in_group)
+            if not ac_ids:
+                return {"party_name": cfg["name"], "rows": []}
     if not conn.execute(text("SELECT 1 FROM sys.procedures WHERE name = :n"), {"n": proc}).first():
         # no stored procedure in this database: compute the same list from the postings (see party_reports.py for the model)
         from app.services import party_reports
@@ -283,17 +295,18 @@ def party_outstanding_detail(conn: Connection, *, party: str, to_date: date, ac_
         ]
         return {"party_name": cfg["name"], "rows": out}
     res = conn.execute(text(f"SET NOCOUNT ON; EXEC {proc} @mDate = :d"), {"d": to_date})
-    rows = res.mappings().all() if res.returns_rows else []
+    rows = [{str(k).lower(): v for k, v in r.items()} for r in res.mappings().all()] if res.returns_rows else []  # the procedure's column case varies
     want = set(int(a) for a in ac_ids or [])
     out = []
     for r in rows:
-        if want and int(r.get("acLedid") or r.get("AcLedID") or 0) not in want:
+        if want and int(r.get("acledid") or 0) not in want:
             continue
         out.append(
             {
-                "party_code": r.get("PartyCode"), "party_name": r.get("Partyname") or r.get("PartyName"), "doc_type": r.get("docType"), "trn_no": r.get("trnNo"),
-                "doc_ref": r.get("DocRef"), "trn_date": r.get("trnDate"), "due_date": r.get("DueDate"), "doc_amt": float(r.get("docAmt") or 0),
-                "rcvd_amt": float(r.get("CumAdjAmt") or 0), "balance": float(r.get("BalAmt") or 0),
+                "party_code": (r.get("partycode") or "").strip(), "party_name": (r.get("partyname") or "").strip(), "ac_led_id": int(r.get("acledid") or 0),
+                "doc_type": (r.get("doctype") or "").strip(), "trn_no": (r.get("trnno") or "").strip(), "doc_ref": (r.get("docref") or "").strip() if r.get("docref") is not None else "",
+                "trn_date": r.get("trndate"), "due_date": r.get("duedate"), "doc_amt": float(r.get("docamt") or 0),
+                "rcvd_amt": float(r.get("cumadjamt") or 0), "balance": float(r.get("balamt") or 0),
             }
         )
     out.sort(key=lambda x: (str(x["party_code"]), str(x["trn_date"])))

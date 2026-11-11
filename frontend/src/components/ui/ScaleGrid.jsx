@@ -9,7 +9,7 @@ import { FileSearch } from 'lucide-react'
  *   columns: [{ key, label, width?, num?, render?(row, index), title?(row) }]
  *   rows:    objects; a row with `_kind: 'subtotal' | 'total' | 'group'` is drawn as a summary line.
  *   frozenCols: number of leading columns that stay in view while scrolling sideways.
- *   onRowClick(row), selectedIndex, rowHeight (px, default 34), height (css, default 'calc(100vh - 360px)').
+ *   onRowClick(row), onRowDoubleClick(row), selectedIndex, rowHeight (px, default 34), height (css, default 'calc(100vh - 360px)').
  */
 export default function ScaleGrid({
   columns,
@@ -18,6 +18,7 @@ export default function ScaleGrid({
   height = 'calc(100vh - 360px)',
   minHeight = 260,
   onRowClick,
+  onRowDoubleClick,
   selectedIndex,
   loading,
   emptyTitle = 'No records',
@@ -100,6 +101,7 @@ export default function ScaleGrid({
                   role="row"
                   aria-rowindex={i + 2}
                   onClick={onRowClick ? () => onRowClick(r, i) : undefined}
+                  onDoubleClick={onRowDoubleClick ? () => onRowDoubleClick(r, i) : undefined}
                   style={{
                     position: 'absolute',
                     top: i * rowHeight,
@@ -112,7 +114,7 @@ export default function ScaleGrid({
                     fontWeight: summary ? 700 : 400,
                     background: selectedIndex === i ? 'var(--vt-gold-chip)' : summary ? 'var(--vt-sandal)' : i % 2 ? 'var(--vt-surface-alt, transparent)' : undefined,
                     borderBottom: '1px solid var(--vt-line)',
-                    cursor: onRowClick ? 'pointer' : undefined,
+                    cursor: onRowClick || (onRowDoubleClick && !summary) ? 'pointer' : undefined,
                   }}
                 >
                   {columns.map((c, ci) => (

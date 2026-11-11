@@ -19,7 +19,18 @@ MIME = "application/vnd.ms-excel"
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0"  # .xls files are OLE2 compound documents; .xlsx files are zip archives
 
 
+def _plain(v):
+    """An object that reached the exporter (a serialised UI element, a list) becomes the text it shows - never its repr."""
+    if isinstance(v, dict):
+        props = v.get("props")
+        return _plain(props.get("children")) if isinstance(props, dict) else ""
+    if isinstance(v, (list, tuple)):
+        return ", ".join(t for t in (str(_plain(x)) for x in v) if t)
+    return v
+
+
 def _cell(v):
+    v = _plain(v)
     if v is None:
         return ""
     if isinstance(v, bool):

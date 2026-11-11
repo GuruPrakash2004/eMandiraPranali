@@ -37,6 +37,12 @@ def meta(doc_type: str = Query(..., pattern="^(SEVA|DONREC)$"), conn: Connection
     return {"available": True, "modes": svc.designer_modes(conn, doc_type), "defaults": svc.defaults(conn, doc_type), "min_parts": svc.MIN_PARTS}
 
 
+@router.get("/accounts")
+def accounts(doc_type: str = Query(..., pattern="^(SEVA|DONREC)$"), q: str = "", conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
+    """The Cash / Bank accounts a part can be paid into (the document's own list, else the Cash and Bank ledger groups)."""
+    return svc.accounts(conn, doc_type, q)
+
+
 def ensure_ok(parts, extra: bool = False) -> None:
     if parts and extra:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A split payment cannot be combined with extra sevas on one entry")

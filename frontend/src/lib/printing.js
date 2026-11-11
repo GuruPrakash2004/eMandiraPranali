@@ -22,14 +22,14 @@ export function pickFormat(formats) {
 export const loadFormats = (docId) => printApi.listFormats(docId)
 
 /** Renders the record and returns an object URL for the PDF (the caller revokes it). */
-export async function renderToUrl({ docId, recordId, optionName }) {
-  const blob = await printApi.renderPdf({ docId, recordId, optionName })
+export async function renderToUrl({ docId, recordId, optionName, moreIds }) {
+  const blob = await printApi.renderPdf({ docId, recordId, optionName, moreIds })
   return URL.createObjectURL(blob)
 }
 
 /** One render for the preview pane: the page images (real shape) plus an object URL of the same PDF for Print. */
-export async function renderToPreview({ docId, recordId, optionName }) {
-  const r = await printApi.renderPreview({ docId, recordId, optionName })
+export async function renderToPreview({ docId, recordId, optionName, moreIds }) {
+  const r = await printApi.renderPreview({ docId, recordId, optionName, moreIds })
   const bytes = Uint8Array.from(atob(r.pdf), (c) => c.charCodeAt(0))
   return { url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), pages: r.pages }
 }

@@ -80,10 +80,11 @@ def party_outstanding_detail(
     party: str = Query("C", pattern="^[CS]$"),
     to_date: date = Query(...),
     ac_ids: str | None = Query(None),
+    group_ids: str | None = Query(None),
     conn: Connection = Depends(get_conn),
     _: CurrentUser = Depends(require_right_for_form("Customer Wise Outstanding", RIGHT_VIEW, by="caption")),
 ):
-    return svc.party_outstanding_detail(conn, party=party, to_date=to_date, ac_ids=_ints(ac_ids))
+    return svc.party_outstanding_detail(conn, party=party, to_date=to_date, ac_ids=_ints(ac_ids), group_ids=_ints(group_ids))
 
 
 @router.get("/sales/trips")

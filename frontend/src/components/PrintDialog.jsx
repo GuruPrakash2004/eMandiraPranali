@@ -17,7 +17,8 @@ const SERVER = 'server'
  * rows point at). Right: a live preview of THIS record rendered by the print bridge from the original Crystal report.
  * Keyboard: Up/Down choose the format, Enter prints (the Print button has focus on open), Esc closes.
  */
-export default function PrintDialog({ opened, onClose, docId, recordId, title, initialOption = null }) {
+export default function PrintDialog({ opened, onClose, docId, recordId, title, initialOption = null, moreIds = [] }) {
+  const moreKey = moreIds.join(',') // a stable value to re-render the preview on when the set of bills changes
   const [selected, setSelected] = useState(null) // option_name
   const [target, setTarget] = useState(null) // 'browser' | 'server' | 'pc:<printer>'
   const [targetTouched, setTargetTouched] = useState(false)
@@ -102,7 +103,7 @@ export default function PrintDialog({ opened, onClose, docId, recordId, title, i
     setError('')
     setPdfUrl(null)
     setPages([])
-    renderToPreview({ docId, recordId, optionName: selected })
+    renderToPreview({ docId, recordId, optionName: selected, moreIds: moreKey ? moreKey.split(',').map(Number) : [] })
       .then(({ url, pages: shown }) => {
         if (cancelled) return URL.revokeObjectURL(url)
         if (urlRef.current) URL.revokeObjectURL(urlRef.current)
@@ -115,7 +116,7 @@ export default function PrintDialog({ opened, onClose, docId, recordId, title, i
     return () => {
       cancelled = true
     }
-  }, [opened, selected, docId, recordId])
+  }, [opened, selected, docId, recordId, moreKey])
 
   useEffect(
     () => () => {
@@ -144,14 +145,14 @@ export default function PrintDialog({ opened, onClose, docId, recordId, title, i
     setPrinting(true)
     try {
       if (target === SERVER) {
-        await printOnServer({ docId, recordId, optionName: selected, printerName: format.printer_name, copies: format.copies })
+        await printOnServer({ docId, recordId, optionName: selected, printerName: format.printer_name, copies: format.copies, moreIds })
         notifications.show({ message: `Sent to ${format.printer_name}`, color: 'teal' })
       } else if (target?.startsWith('pc:')) {
         const printer = target.slice(3)
-        await printOnThisPc({ docId, recordId, optionName: selected, printer })
+        for (const id of [recordId, ...moreIds]) await printOnThisPc({ docId, recordId: id, optionName: selected, printer }) // every bill of the entry, in order
         notifications.show({ message: `Sent to ${printer} on this PC`, color: 'teal' })
       } else {
-        const url = pdfUrl || (await renderToUrl({ docId, recordId, optionName: selected }))
+        const url = pdfUrl || (await renderToUrl({ docId, recordId, optionName: selected, moreIds }))
         printInBrowser(url)
       }
       onClose()
@@ -160,7 +161,7 @@ export default function PrintDialog({ opened, onClose, docId, recordId, title, i
     } finally {
       setPrinting(false)
     }
-  }, [format, printing, target, docId, recordId, selected, pdfUrl, onClose])
+  }, [format, printing, target, docId, recordId, selected, pdfUrl, onClose, moreKey])
 
   // F10 = print now from anywhere in the dialog (even with the format list or the printer picker focused)
   useHotkeys('f10', (e) => { e.preventDefault(); onPrint() }, { enabled: opened, enableOnFormTags: true }, [onPrint, opened])

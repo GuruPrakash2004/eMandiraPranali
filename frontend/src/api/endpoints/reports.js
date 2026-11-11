@@ -25,6 +25,10 @@ export const catalogRights = (userId) => get(`/reports/catalog/rights/${userId}`
 export const saveCatalogRights = (userId, rptIds) => put(`/reports/catalog/rights/${userId}`, { rpt_ids: rptIds })
 export const partyGlAccounts = (kind) => get('/reports/party-gl/accounts', { params: { kind } })
 export const runPartyGl = (body) => post('/reports/party-gl', body)
+export const partyLedgerGroups = (kind) => get('/reports/party-ledger/groups', { params: { kind } })
+export const runPartyLedger = (body) => post('/reports/party-ledger', body)
+// the document behind a report line (double-click): { doc_id, doc_name, is_voucher, record_id }
+export const docLink = (params) => get('/reports/doc-link', { params })
 
 // Complete Day as the original RptDtlCompDayDtl.rpt prints it (a PDF from the Crystal print service)
 export const donationsPdf = (filters) => api.post('/reports/donations/pdf', filters, { responseType: 'blob' }).then((r) => r.data)

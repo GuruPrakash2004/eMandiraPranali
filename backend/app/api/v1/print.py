@@ -78,6 +78,24 @@ def _rendered(conn: Connection, doc_id: int, doc_id_value: int | None, *, doc_no
     return render_cache.cache.get_or_compute(("render", doc_id, doc_id_value, doc_no, option_name, ctrl_click), compute)
 
 
+def _rendered_many(conn: Connection, body: "PrintRequest") -> _Done:
+    """One record, or - with `more_ids` - the bills of one entry merged into a single PDF in the order given (each keeps its own page size)."""
+    first = _rendered(conn, body.doc_id, body.doc_id_value, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click)
+    if not body.more_ids:
+        return first
+    import fitz  # PyMuPDF (already used by page_fit)
+
+    ids = [body.doc_id_value, *[i for i in dict.fromkeys(body.more_ids) if i != body.doc_id_value]]
+    parts = [first] + [_rendered(conn, body.doc_id, i, option_name=first.option_name, ctrl_click=body.ctrl_click) for i in ids[1:]]
+    out = fitz.open()
+    for d in parts:
+        with fitz.open(stream=d.pdf, filetype="pdf") as src:
+            out.insert_pdf(src)
+    merged = out.tobytes()
+    out.close()
+    return _Done(merged, first.page, first.option_name, first.doc_id_value, first.copies)
+
+
 def _render(conn: Connection, job: rpt_print.PrintJob) -> bytes:
     return _render_fitted(job)[0]
 
@@ -118,6 +136,7 @@ class PrintRequest(BaseModel):
     doc_no: str | None = None
     option_name: str | None = None  # blank = the document's first format, like the desktop
     ctrl_click: bool = False
+    more_ids: list[int] = []  # further records of the same document, shown / printed together with `doc_id_value` (one bill per page set)
 
 
 class DirectPrintRequest(PrintRequest):
@@ -134,7 +153,7 @@ class PreferenceRequest(BaseModel):
 def render_pdf(body: PrintRequest, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
     """The document as a PDF (rendered by the bridge from the original .rpt)."""
     check_right(conn, user, body.doc_id, RIGHT_PRINT)
-    done = _rendered(conn, body.doc_id, body.doc_id_value, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click)
+    done = _rendered_many(conn, body)
     return Response(
         content=done.pdf,
         media_type="application/pdf",
@@ -202,8 +221,8 @@ def render_preview(body: PrintRequest, conn: Connection = Depends(get_conn), use
     """
     check_right(conn, user, body.doc_id, RIGHT_PRINT)
     t_all = time.perf_counter()
-    done = _rendered(conn, body.doc_id, body.doc_id_value, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click)
-    pages = _preview_pages(body.doc_id, done)
+    done = _rendered_many(conn, body)
+    pages = _preview_pages(body.doc_id, done) if not body.more_ids else _timed_pages(done.pdf)
     print(f"[print] preview doc {body.doc_id} total {time.perf_counter() - t_all:.2f}s", flush=True)
     return {"format": done.option_name, "pdf": base64.b64encode(done.pdf).decode("ascii"), "pages": pages}
 
@@ -221,11 +240,12 @@ def save_preference(body: PreferenceRequest, conn: Connection = Depends(get_conn
 def print_to_server_printer(body: DirectPrintRequest, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
     """Direct print on the print service's PC (legacy operation "D"): no dialog. Counter-PC printers go via the Print Agent."""
     check_right(conn, user, body.doc_id, RIGHT_PRINT)
-    with voucher_print.print_lock_for(conn, body.doc_id):
-        job = _job(conn, body.doc_id, body.doc_id_value, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click, copies=body.copies)
-        if body.printer_name and body.printer_name.strip():
-            job.printer_name = body.printer_name.strip()
-        rpt_bridge.print_to_printer(job)
+    for rec_id in dict.fromkeys([body.doc_id_value, *body.more_ids]) if body.more_ids else [body.doc_id_value]:  # the bills of one entry, in order
+        with voucher_print.print_lock_for(conn, body.doc_id):
+            job = _job(conn, body.doc_id, rec_id, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click, copies=body.copies)
+            if body.printer_name and body.printer_name.strip():
+                job.printer_name = body.printer_name.strip()
+            rpt_bridge.print_to_printer(job)
     return {"message": "Sent to printer", "printer_name": job.printer_name, "copies": job.copies}
 
 

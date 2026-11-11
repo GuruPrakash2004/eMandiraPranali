@@ -85,3 +85,28 @@ def test_unknown_seva_is_rejected(ctx):
     with pytest.raises(HTTPException) as exc:
         sv.create_many(conn, data=_data(fields, fy), extra_seva_ids=[999999], fy=fy, user_code="ADMIN")
     assert exc.value.status_code == 422
+
+
+def test_split_payment_is_shared_between_the_bills(ctx):
+    from app.services import split_payment as sp
+
+    conn, fy, fields, paid, _ = ctx
+    if not sp.available():
+        pytest.skip("split payment table not present in this database")
+    cash = sp.defaults(conn, "SEVA").get("CASH")
+    bank = conn.execute(text("SELECT TOP 1 LEDID FROM MstLed WHERE LEDNAME LIKE '%bank%' AND ISNULL(InActive,'N') <> 'Y' AND LEDID <> :inc"), {"inc": int(fields.get("LEDGER") or 0)}).scalar()
+    if not cash or not bank or int(cash["led_id"]) == int(fields.get("LEDGER") or 0):
+        pytest.skip("needs a Cash ledger and a Bank ledger distinct from the income ledger")
+    rates = {int(r[0]): float(r[1]) for r in conn.execute(text("SELECT SVAID, AMT FROM MstSVA WHERE SVAID IN (:a, :b)"), {"a": int(fields["SVAID"]), "b": paid[0]})}
+    t1, t2 = rates[int(fields["SVAID"])], rates[paid[0]]
+    if t1 <= 0:
+        pytest.skip("the template seva has no fixed rate")
+    parts = [sp.SplitPart("CASH", round(t1 + t2 - 1, 2), int(cash["led_id"])), sp.SplitPart("UPI", 1.0, int(bank), ref_no="TEST")]
+    data = _data(fields, fy)
+    data.split = parts
+    bills = sv.create_many(conn, data=data, extra_seva_ids=[paid[0]], fy=fy, user_code="ADMIN")
+    assert len(bills) == 2
+    assert sp.load(conn, "SEVA", bills[0]["seva_id"]) == []  # paid in cash only: an ordinary bill
+    second = sp.load(conn, "SEVA", bills[1]["seva_id"])
+    assert [(p["mode"], p["amount"]) for p in second] == [("CASH", round(t2 - 1, 2)), ("UPI", 1.0)]
+    assert conn.execute(text("SELECT PAYMENT FROM TrnHdrSEVA WHERE SEVAID = :i"), {"i": bills[0]["seva_id"]}).scalar().strip().upper() == "CASH"

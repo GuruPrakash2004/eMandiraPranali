@@ -58,19 +58,19 @@ export function agentDownloadUrl() {
 export const listFormats = (docId) => api.get('/print/options', { params: { doc_id: docId } }).then((r) => r.data)
 
 /** PDF Blob of one record in one format (blank option = the document's first format, like the desktop). */
-export const renderPdf = ({ docId, recordId, optionName }) => renderPdfWithPage({ docId, recordId, optionName }).then((r) => r.blob)
+export const renderPdf = ({ docId, recordId, optionName, moreIds }) => renderPdfWithPage({ docId, recordId, optionName, moreIds }).then((r) => r.blob)
 
 /** The dialog's preview: { pages: [{ png: base64, w, h }] (points), pdf: base64 } from one render of the original report. */
-export const renderPreview = ({ docId, recordId, optionName }) =>
-  api.post('/print/preview', { doc_id: docId, doc_id_value: recordId, option_name: optionName || null }).then((r) => r.data)
+export const renderPreview = ({ docId, recordId, optionName, moreIds }) =>
+  api.post('/print/preview', { doc_id: docId, doc_id_value: recordId, option_name: optionName || null, more_ids: moreIds || [] }).then((r) => r.data)
 
 /** Starts the preview render in the background (right after a save) so the dialog opens on a finished render. */
 export const prefetchPreview = ({ docId, recordId }) =>
   api.post('/print/prefetch', { doc_id: docId, doc_id_value: recordId }).catch(() => {})
 
 /** Same, plus the page size in points the server fitted it to (a roll receipt is cut at the end of the receipt): { blob, page: { w, h } | null }. */
-export const renderPdfWithPage = ({ docId, recordId, optionName }) =>
-  api.post('/print/render', { doc_id: docId, doc_id_value: recordId, option_name: optionName || null }, { responseType: 'blob' }).then((r) => {
+export const renderPdfWithPage = ({ docId, recordId, optionName, moreIds }) =>
+  api.post('/print/render', { doc_id: docId, doc_id_value: recordId, option_name: optionName || null, more_ids: moreIds || [] }, { responseType: 'blob' }).then((r) => {
     const w = Number(r.headers?.['x-page-width-pt'])
     const h = Number(r.headers?.['x-page-height-pt'])
     return { blob: r.data, page: w > 0 && h > 0 ? { w, h } : null }
@@ -80,8 +80,8 @@ export const renderPdfWithPage = ({ docId, recordId, optionName }) =>
 export const savePreference = (docId, optionName) => put('/print/preference', { doc_id: docId, option_name: optionName })
 
 /** Direct print on the print service's PC (printer blank = the option's own). */
-export const printOnServer = ({ docId, recordId, optionName, printerName, copies }) =>
-  post('/print/print', { doc_id: docId, doc_id_value: recordId, option_name: optionName || null, printer_name: printerName || null, copies: copies || null })
+export const printOnServer = ({ docId, recordId, optionName, printerName, copies, moreIds }) =>
+  post('/print/print', { doc_id: docId, doc_id_value: recordId, option_name: optionName || null, printer_name: printerName || null, copies: copies || null, more_ids: moreIds || [] })
 
 /** PDF Generator (legacy form flow): documents with print types, parties, records, then download the ticked ones. */
 export const bulkDocuments = () => get('/print/bulk/documents')

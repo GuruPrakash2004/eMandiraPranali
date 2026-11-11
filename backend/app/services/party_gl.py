@@ -162,10 +162,10 @@ def detail(conn: Connection, *, kind: str, d1: date, d2: date, ac_ids: list[int]
         net = ops.get(code, {}).get("net", 0.0)
         bal = sign * net
         if code in ops and abs(net) > 0:
-            rows.append({**m, "doc_type": "OP", "trn_no": "", "trn_date": d1, "narration": "Opening Balance", "dr": net if net > 0 else 0.0, "cr": -net if net < 0 else 0.0, "balance": bal})
+            rows.append({**m, "doc_type": "OP", "doc_id": 0, "trn_no": "", "trn_date": d1, "narration": "Opening Balance", "dr": net if net > 0 else 0.0, "cr": -net if net < 0 else 0.0, "balance": bal})
         for r in by_party.get(code, []):
             dr, cr = float(r["DrAmt"] or 0), float(r["CrAmt"] or 0)
             bal += sign * (dr - cr)
-            rows.append({**m, "doc_type": r["DocType"], "trn_no": r["TrnNo"], "trn_date": r["TrnDate"], "narration": r["Narrn"], "dr": dr, "cr": cr, "balance": bal})
+            rows.append({**m, "doc_type": (r["DocType"] or "").strip(), "doc_id": int(r["TrnID"] or 0), "trn_no": (r["TrnNo"] or "").strip(), "trn_date": r["TrnDate"], "narration": r["Narrn"], "dr": dr, "cr": cr, "balance": bal})
     tot = {"dr": sum(r["dr"] for r in rows), "cr": sum(r["cr"] for r in rows)}
     return {"mode": "detail", "rows": rows, "totals": tot, "count": len(rows)}

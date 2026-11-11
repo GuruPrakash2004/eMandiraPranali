@@ -281,6 +281,7 @@ body {
 }
 .mantine-Popover-dropdown:has(.mantine-DatePickerInput-month, .mantine-DateInput-month)::after {
   content: var(--vt-today-text, '');
+  cursor: pointer; /* click = set the field to today (AppDates.jsx) */
   display: block;
   margin-top: 8px;
   padding-top: 8px;

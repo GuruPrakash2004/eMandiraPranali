@@ -50,7 +50,7 @@ const groupIcon = (label) => GROUP_ICON[label] || LayoutGrid
 // that's a simple master (has a DocShForm short-form in UtlTransactions) is
 // served by the generic MasterPage, keyed off the menu item's own DocID —
 // same metadata-driven approach as the legacy frmMstGeneral (CLAUDE.md rule 5).
-const CAPTION_ROUTE = {
+export const CAPTION_ROUTE = {
   'Seva Entry': '/sevas',
   'Group Seva': '/group-seva',
   'Hall Booking': '/halls',
@@ -133,8 +133,8 @@ const CAPTION_ROUTE = {
   'Bill wise Ageing': '/reports/ageing?kind=receivable&view=bills',
   'Customer Reminder': '/reports/reminder?kind=receivable',
   'Supplier Reminder': '/reports/reminder?kind=payable',
-  'Customer Ledger': '/reports?tab=general-ledger&kind=customer',
-  'Supplier Ledger': '/reports?tab=general-ledger&kind=supplier',
+  'Customer Ledger': '/reports/party-ledger?kind=customer',
+  'Supplier Ledger': '/reports/party-ledger?kind=supplier',
   'Voucher Listing': '/reports/voucher-listing',
   'Day Book': '/reports/day-book',
   'Holiday Master': '/masters/holidays', // the legacy row carries no form name, so it is matched by caption

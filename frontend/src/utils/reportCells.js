@@ -14,3 +14,14 @@ export const textOf = (c, r) => {
   if (v === null || v === undefined) return ''
   return typeof v === 'object' ? '' : String(v)
 }
+
+/**
+ * What a cell is exported as: plain text, or a real number for a numeric column whose shown text is only digits / separators
+ * (so Excel can add it up); a column whose text carries a suffix such as "Dr" / "Cr" stays text. Never an element or object.
+ */
+export const exportValue = (c, r) => {
+  const t = textOf(c, r)
+  const raw = r[c.key]
+  if (c.num && !c.value && typeof raw === 'number' && Number.isFinite(raw) && /^[-\d.,\s]*$/.test(t)) return raw
+  return t
+}

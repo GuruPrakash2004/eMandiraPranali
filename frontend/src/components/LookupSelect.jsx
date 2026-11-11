@@ -28,12 +28,25 @@ function LookupSelect({ docId, field, ledgerPicker, label, ariaLabel, required, 
       })
       // `allowedValues` = the ids this user chose to work with (e.g. their Sannidhis); the value already on the form always stays selectable
       const keep = (o) => !allowedValues?.length || allowedValues.includes(Number(o.value)) || String(o.value) === String(value)
-      return { data, loading: isLoading, failed: isError, reload: refetch, options: (data || []).filter(keep).map((o) => ({ value: String(o.value), label: o.label == null ? '' : String(o.label) })) }
+      const list = (data || []).filter(keep).map((o) => ({ value: String(o.value), label: o.label == null ? '' : String(o.label) }))
+      // The chosen value must always be in the list with its own name: the list is a search result that is refetched whenever the form changes,
+      // so right after another record is loaded it may not hold the value yet (the box would keep showing the previous record's name).
+      const missing = value !== '' && value != null && Number(value) !== 0 && !list.some((o) => o.value === String(value))
+      const { data: shown } = useQuery({
+        queryKey: ['lookup-label', docId, field, String(value)],
+        queryFn: () => metaApi.displayDocValues(docId, { [field]: value }),
+        enabled: !ledgerPicker && Boolean(docId && field) && missing,
+        staleTime: 5 * 60_000,
+      })
+      const label = shown?.[field]
+      if (missing && label && String(label) !== String(value)) list.unshift({ value: String(value), label: String(label) })
+      return { data, loading: isLoading, failed: isError, reload: refetch, options: list }
     },
   })
 
   return (
     <Select
+      key={disabled ? `ro-${value}` : undefined} // a read-only box has no typing or focus to lose: start it afresh whenever its value changes
       label={label}
       aria-label={ariaLabel}
       required={required}

@@ -315,3 +315,34 @@ def run_party_gl(body: PartyGLBody, conn: Connection = Depends(get_conn), _: Cur
     if body.mode == "summary":
         return party_gl.summary(conn, kind=body.kind, d1=body.from_date, d2=body.to_date, ac_ids=body.ac_ids, hide_zero=body.hide_zero)
     return party_gl.detail(conn, kind=body.kind, d1=body.from_date, d2=body.to_date, ac_ids=body.ac_ids)
+
+
+class PartyLedgerBody(BaseModel):
+    kind: str  # customer | supplier
+    from_date: date
+    to_date: date
+    ac_ids: list[int] | None = None
+    group_ids: list[int] | None = None
+
+
+@router.get("/party-ledger/groups")
+def party_ledger_groups(kind: str, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
+    from app.services import party_ledger
+
+    return party_ledger.groups(conn, kind)
+
+
+@router.post("/party-ledger")
+def run_party_ledger(body: PartyLedgerBody, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
+    """Customer / Supplier Ledger (legacy FrmRptPartyLedger)."""
+    from app.services import party_ledger
+
+    return party_ledger.ledger(conn, kind=body.kind, d1=body.from_date, d2=body.to_date, ac_ids=body.ac_ids, group_ids=body.group_ids)
+
+
+@router.get("/doc-link")
+def report_doc_link(doc_type: str, trn_id: int = 0, trn_no: str = "", conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
+    """The document behind a report line (double-click in General Ledger / Ledger / Outstanding detail)."""
+    from app.services import party_ledger
+
+    return party_ledger.doc_link(conn, doc_type=doc_type, trn_id=trn_id, trn_no=trn_no)

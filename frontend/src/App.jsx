@@ -59,6 +59,7 @@ const AgeingPage = lazy(() => import('./features/reports/PartyReportPages').then
 const ReminderPage = lazy(() => import('./features/reports/PartyReportPages').then((m) => ({ default: m.ReminderPage })))
 const ProfitMarginPage = lazy(() => import('./features/reports/ProfitMarginPage'))
 const VoucherListingPage = lazy(() => import('./features/reports/VoucherListingPage'))
+const PartyLedgerPage = lazy(() => import('./features/reports/PartyLedgerPage'))
 const DayBookPage = lazy(() => import('./features/reports/DayBookPage'))
 const HolidayMasterPage = lazy(() => import('./features/masters/HolidayMasterPage'))
 const AccountingLedgerPage = lazy(() => import('./features/masters/AccountingLedgerPage'))
@@ -128,6 +129,7 @@ export default function App() {
           <Route path="/admin-tools/saved-queries" element={<SavedQueryPage />} />
           <Route path="/admin-tools/bulk-update" element={<BulkUpdatePage />} />
           <Route path="/reports/reminder" element={<ReminderPage />} />
+          <Route path="/reports/party-ledger" element={<PartyLedgerPage />} />
           <Route path="/reports/day-book" element={<DayBookPage />} />
           <Route path="/masters/accounting-ledgers" element={<AccountingLedgerPage />} />
           <Route path="/masters/sannidhi-sevas" element={<SannidhiSevaPage />} />

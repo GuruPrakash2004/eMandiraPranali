@@ -111,7 +111,7 @@ function RunButtons({ loading, onRun, canExport, onExport, runDisabled, extra })
       </Button>
       {onExport && (
         <Button leftSection={<Download size={16} />} variant="default" disabled={!canExport} onClick={onExport}>
-          Export CSV
+          Export to Excel
         </Button>
       )}
       {extra}

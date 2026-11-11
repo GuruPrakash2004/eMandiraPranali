@@ -298,10 +298,124 @@ def create_many(conn: Connection, *, data: SevaInput, extra_seva_ids: list[int],
     missing = [i for i in ids if i not in names]
     if missing:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Seva {missing[0]} was not found")
+    # one payment for all the bills: share its parts out bill by bill (a bill paid by one mode is an ordinary bill, by two or more a split)
+    shares: list | None = None
+    if data.split:
+        masters = {
+            int(r["SVAID"]): float(r["AMT"] or 0)
+            for r in conn.execute(text("SELECT SVAID, AMT FROM MstSVA WHERE SVAID IN :ids").bindparams(bindparam("ids", expanding=True)), {"ids": ids}).mappings()
+        }
+        totals = []
+        for sid in ids:
+            mine = sid == main_id
+            rate = float(data.rate) if mine and data.rate is not None and float(data.rate) >= 0 else masters[sid]
+            typed = float(data.amount) if mine and data.amount is not None and float(data.amount) > 0 else None
+            totals.append(round(typed if typed is not None else rate * len(data.dates), 2))
+        shares = split_payment.allocate(data.split, totals)
+    created = []
+    for n, sid in enumerate(ids):
+        fields = {**data.fields, "SVAID": sid}
+        part = shares[n] if shares else None
+        if part and len(part) == 1:
+            split_payment.apply_main(conn, "SEVA", part, fields)  # one mode: the header carries it, no split rows
+            part = None
+        try:
+            created.append({**create(conn, data=replace(data, fields=fields, split=part, rate=data.rate if sid == main_id else None, amount=data.amount if sid == main_id else None), fy=fy, user_code=user_code), "seva_name": names[sid]})
+        except HTTPException as exc:
+            raise HTTPException(exc.status_code, f"{names[sid]}: {exc.detail}")
+    return created
+
+
+def siblings(conn: Connection, seva_id: int, include_cancelled: bool = True) -> list[dict]:
+    """
+    The other bills saved together with this one ("More sevas for this devotee"). Nothing links the bills of one save in the
+    database, so they are recognised: same devotee / Sannidhi / bill date / performance dates, added by the same user within
+    a few seconds of this bill (the bills of one Save are created one right after the other). Each comes with what the screen shows: seva, dates, how it was paid, receipt no and status.
+    """
+    me = conn.execute(text("SELECT * FROM TrnHdrSEVA WHERE SEVAID = :id"), {"id": seva_id}).mappings().first()
+    if me is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Seva not found")
+    has_mob = capabilities.has_col(TABLE, "MOBNUM")
+    pay = capabilities.sel(TABLE, "h", "PAYMENT", "''")
+    sql = f"""
+        SELECT h.SEVAID, h.PrintSEVANO, h.SEVANO, h.SvaID, ISNULL(m.SVANAME, '') AS SEVANAME, h.TotalAmt, h.NoOfdays,
+               h.Cancelled, h.Authorised, {pay} AS PAYMENT
+        FROM TrnHdrSEVA h LEFT JOIN MstSVA m ON m.SVAID = h.SvaID
+        WHERE h.SEVAID <> :id AND h.SANNIDHIID = :sann AND h.KNAME = :kname
+          AND h.SEVADate = :sdate AND h.AddedBy = :by AND ABS(DATEDIFF(SECOND, h.AddedOn, :added)) <= 10
+    """
+    if not include_cancelled:
+        sql += " AND h.Cancelled = 'N'"
+    params = {"id": seva_id, "sann": me["SANNIDHIID"], "kname": me["KNAME"], "sdate": me["SEVADate"], "by": me["AddedBy"], "added": me["AddedOn"]}
+    if has_mob:
+        sql += " AND h.MOBNUM = :mob"
+        params["mob"] = me["MOBNUM"]
+    cands = conn.execute(text(sql + " ORDER BY h.SEVAID"), params).mappings().all()
+
+    def dates_of(i: int) -> list:
+        return [r[0] for r in conn.execute(text("SELECT PDate FROM TrnDtlSevaDates WHERE SevaID = :id ORDER BY PDate"), {"id": i}).all()]
+
+    mine = dates_of(seva_id)
+    auth_req = edit_rules.auth_required(conn, DOC_ID)
+    out = []
+    for c in cands:
+        d = dates_of(c["SEVAID"])
+        if d != mine:
+            continue
+        row = dict(c)
+        row["PAYMENT"] = (row.get("PAYMENT") or "").strip()
+        parts = split_payment.load(conn, "SEVA", c["SEVAID"])
+        row["SplitModes"] = " + ".join(dict.fromkeys(p["mode"] for p in parts)) if len(parts) > 1 else ""
+        row["ReceiptNo"] = conn.execute(text("SELECT TOP 1 PrintRCPTVCHNO FROM TrnHdrRCPTVCH WHERE NARR = :n"), {"n": c["SEVANO"]}).scalar() or ""
+        row["FirstDate"], row["LastDate"] = d[0], d[-1]
+        row["auth_req"] = auth_req
+        out.append(row)
+    return out
+
+
+def add_more(conn: Connection, *, seva_id: int, extra_seva_ids: list[int], fy: FinancialYear, user_code: str) -> list[dict]:
+    """
+    Add more sevas for the devotee of a saved bill: every chosen seva becomes a NEW bill (own bill no, receipt and GL) with
+    the devotee, dates and payment of this bill. The saved bill itself is not changed.
+    """
+    from dataclasses import replace
+
+    row = conn.execute(text("SELECT * FROM TrnHdrSEVA WHERE SEVAID = :id"), {"id": seva_id}).mappings().first()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Seva not found")
+    if (row["Cancelled"] or "N").upper() == "Y":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Current record is cancelled. Cannot add sevas to it!")
+    if split_payment.load(conn, "SEVA", seva_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A split payment cannot be combined with extra sevas on one entry")
+    taken = {int(row["SvaID"] or 0), *[int(s["SvaID"] or 0) for s in siblings(conn, seva_id, include_cancelled=False)]}
+    ids = [i for i in dict.fromkeys(int(i) for i in extra_seva_ids) if i not in taken]
+    if not ids:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Those sevas are already on this devotee's bills")
+
+    designer = doc_rules.load_fields(conn, DOC_ID)
+    fields = {}
+    for r in designer:
+        code = str(r.get("FldCode") or "").strip()
+        if code and code not in SYSTEM_CODES and code in row and row[code] is not None:
+            v = row[code]
+            fields[code] = v.strip() if isinstance(v, str) else v
+    dates = [
+        SevaDate(perform_date=d["PDate"].date() if isinstance(d["PDate"], datetime) else d["PDate"], remarks=(d["PRemarks"] or "").strip())
+        for d in conn.execute(text("SELECT PDate, PRemarks FROM TrnDtlSevaDates WHERE SevaID = :id ORDER BY PDate"), {"id": seva_id}).mappings()
+    ]
+    sdate = row["SEVADate"].date() if isinstance(row["SEVADate"], datetime) else row["SEVADate"]
+    base = SevaInput(fields=fields, dates=dates, doc_date=sdate, regular=(row["RegularD"] or "N").upper() == "Y", days_text=(row["DaysPrintText"] or "").strip())
+
+    names = {
+        int(r["SVAID"]): (r["SVANAME"] or "").strip()
+        for r in conn.execute(text("SELECT SVAID, SVANAME FROM MstSVA WHERE SVAID IN :ids").bindparams(bindparam("ids", expanding=True)), {"ids": ids}).mappings()
+    }
     created = []
     for sid in ids:
+        if sid not in names:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Seva {sid} was not found")
         try:
-            created.append({**create(conn, data=replace(data, fields={**data.fields, "SVAID": sid}, rate=data.rate if sid == main_id else None, amount=data.amount if sid == main_id else None), fy=fy, user_code=user_code), "seva_name": names[sid]})
+            created.append({**create(conn, data=replace(base, fields={**fields, "SVAID": sid}), fy=fy, user_code=user_code), "seva_name": names[sid]})
         except HTTPException as exc:
             raise HTTPException(exc.status_code, f"{names[sid]}: {exc.detail}")
     return created

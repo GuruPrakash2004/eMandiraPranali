@@ -79,8 +79,36 @@ def defaults(conn: Connection, doc_type: str) -> dict:
             ),
             {"m": mode.upper()},
         ).first()
+        if row is None and mode.upper() == "CASH":
+            # no bill has used Cash yet: the ledger the temple calls "Cash" (active) is the obvious account
+            row = conn.execute(text("SELECT TOP 1 LEDID, LEDNAME FROM MstLed WHERE UPPER(LTRIM(RTRIM(LEDNAME))) = 'CASH' AND ISNULL(InActive, 'N') <> 'Y' ORDER BY LEDID")).first()
         out[mode] = {"led_id": int(row[0]), "label": str(row[1])} if row else None
     return out
+
+
+def accounts(conn: Connection, doc_type: str, q: str = "", top: int = 100) -> list[dict]:
+    """
+    The Cash / Bank accounts a part can be paid into. The document's own "Cash or Bank Account" list (Designer field LEDID)
+    when its form has one; otherwise - a Designer without that field - every active ledger of a Cash or Bank group.
+    """
+    from app.meta import lookups
+
+    cfg = _cfg(doc_type)
+    try:
+        found = lookups.resolve_lookup(conn, doc_id=cfg["doc_id"], field_code="LEDID", search=q, top=top)
+        if found:
+            return [{"value": r["value"], "label": r["label"]} for r in found]
+    except HTTPException:
+        pass  # this form has no LEDID lookup
+    rows = conn.execute(
+        text(
+            f"SELECT TOP {int(top)} l.LEDID, l.LEDNAME FROM MstLed l JOIN MstLedgroup g ON g.LEDGROUPID = l.LEDGROUPID "
+            "WHERE ISNULL(l.InActive, 'N') <> 'Y' AND (g.LEDGROUPNAME LIKE '%Cash%' OR g.LEDGROUPNAME LIKE '%Bank%') AND l.LEDNAME LIKE :q "
+            "ORDER BY CASE WHEN g.LEDGROUPNAME LIKE '%Cash%' THEN 0 ELSE 1 END, l.LEDNAME"
+        ),
+        {"q": f"%{(q or '').strip()}%"},
+    ).all()
+    return [{"value": int(r[0]), "label": str(r[1]).strip()} for r in rows]
 
 
 def vch_type_for(conn: Connection, doc_type: str, mode: str) -> str:
@@ -117,6 +145,32 @@ def validate(conn: Connection, doc_type: str, parts: list[SplitPart], total: flo
     paid = round(sum(p.amount for p in out), 2)
     if abs(paid - round(float(total), 2)) > 0.005:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"The split amounts ({paid:,.2f}) must add up to the bill total ({round(float(total), 2):,.2f})")
+    return out
+
+
+def allocate(parts: list[SplitPart], totals: list[float]) -> list[list[SplitPart]]:
+    """
+    Share the parts of one payment between several bills, in order: the first part pays bill 1, then bill 2 ..., and a part
+    that runs past a bill's total carries over to the next bill. The parts must add up to the bills' grand total.
+    """
+    cents = [round(float(t) * 100) for t in totals]
+    paid = sum(round(float(p.amount) * 100) for p in parts)
+    if paid != sum(cents):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"The split amounts ({paid / 100:,.2f}) must add up to the total of all the bills ({sum(cents) / 100:,.2f})")
+    left = [round(float(p.amount) * 100) for p in parts]
+    out: list[list[SplitPart]] = []
+    i = 0
+    for need in cents:
+        bill: list[SplitPart] = []
+        while need > 0:
+            while left[i] == 0:
+                i += 1
+            take = min(need, left[i])
+            src = parts[i]
+            bill.append(SplitPart(src.mode, take / 100, src.led_id, src.ref_no, src.chq_date, src.bank_name))
+            left[i] -= take
+            need -= take
+        out.append(bill)
     return out
 
 

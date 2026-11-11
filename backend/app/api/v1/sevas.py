@@ -11,7 +11,7 @@ from app.core.db import get_conn, with_transaction
 from app.core.fy import FinancialYear, get_user_fy, get_history_fy
 from app.core.security import CurrentUser, get_current_user, require_right
 from app.meta.menu import RIGHT_ADD, RIGHT_DELETE, RIGHT_EDIT, RIGHT_VIEW
-from app.api.v1.split_payments import SplitPartIn, ensure_ok, to_parts
+from app.api.v1.split_payments import SplitPartIn, to_parts
 from app.services import seva as seva_service
 
 router = APIRouter(prefix="/sevas", tags=["sevas"])
@@ -131,11 +131,30 @@ def create_seva(
         amount=body.amount,
         split=to_parts(body.split_payments),
     )
-    ensure_ok(data.split, bool(body.extra_seva_ids))
     with with_transaction() as conn:
         if body.extra_seva_ids:
             return {"bills": seva_service.create_many(conn, data=data, extra_seva_ids=body.extra_seva_ids, fy=fy, user_code=user.user_code)}
         return seva_service.create(conn, data=data, fy=fy, user_code=user.user_code)
+
+
+class AddMoreRequest(BaseModel):
+    extra_seva_ids: list[int]
+
+
+@router.get("/{seva_id}/siblings")
+def seva_siblings(seva_id: int, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_VIEW))):
+    return seva_service.siblings(conn, seva_id)
+
+
+@router.post("/{seva_id}/more", status_code=201)
+def add_more_sevas(
+    seva_id: int,
+    body: AddMoreRequest,
+    fy: FinancialYear = Depends(get_user_fy),
+    user: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD)),
+):
+    with with_transaction() as conn:
+        return {"bills": seva_service.add_more(conn, seva_id=seva_id, extra_seva_ids=body.extra_seva_ids, fy=fy, user_code=user.user_code)}
 
 
 @router.put("/{seva_id}")

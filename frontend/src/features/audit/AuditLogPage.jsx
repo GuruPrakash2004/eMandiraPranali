@@ -11,6 +11,7 @@ import * as auditApi from '../../api/endpoints/audit'
 import ScaleGrid from '../../components/ui/ScaleGrid'
 import { PageHeader } from '../../components/ui/EntryParts'
 import { downloadXls } from '../../utils/xls'
+import { exportValue } from '../../utils/reportCells'
 import { isoDate } from '../../utils/format'
 
 /**
@@ -87,7 +88,7 @@ export default function AuditLogPage() {
       <Group justify="space-between">
         <Group gap="sm">
           <ReportPrintButtons title="Audit Log" columns={columns} rows={shown} size="sm" hotkey />
-          <Button variant="light" color="kumkum" leftSection={<FileSpreadsheet size={16} />} disabled={!shown.length} onClick={() => downloadXls('Audit Log.xls', shown, columns.map((c) => ({ label: c.label, value: (r) => (c.render ? c.render(r) : r[c.key]) })))}>Excel</Button>
+          <Button variant="light" color="kumkum" leftSection={<FileSpreadsheet size={16} />} disabled={!shown.length} onClick={() => downloadXls('Audit Log.xls', shown, columns.map((c) => ({ label: c.label, value: (r) => exportValue(c, r) })))}>Excel</Button>
           <Button variant={frozen ? 'filled' : 'default'} color="kumkum" leftSection={<Pin size={16} />} onClick={() => setFrozen((f) => !f)} aria-pressed={frozen}>{frozen ? 'UnFreeze' : 'Freeze'}</Button>
         </Group>
         <Button variant="default" leftSection={<X size={16} />} onClick={() => navigate(-1)}>Close</Button>

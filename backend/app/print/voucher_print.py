@@ -12,6 +12,7 @@ those tables for voucher 26SLV00035 (Payment Voucher 17213): same columns, same 
 Rules reproduced:
   * `delete from FmtVchDtl` + `delete from FmtVchAddnlFlds`, then insert (global, like the desktop — two prints at the same moment would clobber
     each other there; PRINT_LOCK serialises prints made through this backend from staging to the end of the render).
+  * a line that was bill-wise adjusted is followed by one text row per adjustment ("Against Ref : ..." / "New Ref : ..."), SlNo continuing.
   * lines come from `TrnDtl<sh>` joined to `MstAcLed`, ordered by SlNo: ByTo = AmtType (DR/CR), LedgerDesc = AcLedName,
     DebitAmt = DrAmt, CreditAmt = CrAmt, AgntRefAmt and OnAcAmt both = AgRefAmt (the desktop reads the same grid column for both).
   * additional fields come from the document's designer rows (`UtlDocDsgrFlds`, sections Header / Footer / Total, in FldOrderBy order); RowNum is the
@@ -94,6 +95,33 @@ def _field_value(value: object, data_type: str) -> str:
     return str(value).strip()
 
 
+def _adjustment_texts(conn: Connection, sh: str, record_id: int, doc_date) -> dict[int, list[str]]:
+    """Bill-wise adjustments of a saved voucher as the desktop's grid text rows (legacy fillAjdFldsInView), per ledger head:
+    'Against Ref : <bill no>  -  <bill date>[Doc Ref:x]  -  <amount>Dr|Cr' and 'New Ref : <ref>  -  <voucher date>  -  <amount>Dr|Cr'."""
+    acc = conn.execute(text("SELECT TOP 1 AccID FROM TrnHdrAcc WHERE DocType = :d AND TrnID = :i"), {"d": sh, "i": record_id}).scalar()
+    if not acc:
+        return {}
+    rows = conn.execute(
+        text(
+            "SELECT a.AcLedID, a.AdjType, a.NewRefNo, a.DrAmt, a.CrAmt, h.TrnNo, h.TrnDate, h.DocRef FROM TrnDtlAccAdj a "
+            "LEFT JOIN TrnHdrAcc h ON h.AccID = CASE WHEN a.AdjType = 'N' THEN a.AccID ELSE a.AdjAgnstAccID END WHERE a.AccID = :a"
+        ),
+        {"a": acc},
+    ).mappings().all()
+    out: dict[int, list[str]] = {}
+    for r in rows:
+        ref = str(r["DocRef"] or "").strip()
+        amt = f"{(r['DrAmt'] or 0) + (r['CrAmt'] or 0):.2f}{'Dr' if r['DrAmt'] else 'Cr'}"
+        if (r["AdjType"] or "A").strip().upper() == "N":
+            d = doc_date.strftime("%d/%m/%Y") if doc_date else ""
+            t = f"New Ref : {(r['NewRefNo'] or '').strip()}  -  {d}{f' [Doc Ref:{ref}] ' if ref else ''}  -  {amt}"
+        else:
+            d = r["TrnDate"].strftime("%d/%m/%Y") if r["TrnDate"] else ""
+            t = f"Against Ref : {(r['TrnNo'] or '').strip()}  -  {d}{f'[Doc Ref:{ref}]' if ref else ''}  -  {amt}"
+        out.setdefault(int(r["AcLedID"]), []).append(t)
+    return out
+
+
 def stage_voucher(conn: Connection, doc_id: int, record_id: int) -> StagedVoucher:
     """Wipe and refill FmtVchDtl / FmtVchAddnlFlds for this voucher. Does not commit — the caller commits before rendering."""
     found = _short_form(conn, doc_id)
@@ -108,7 +136,7 @@ def stage_voucher(conn: Connection, doc_id: int, record_id: int) -> StagedVouche
 
     lines = conn.execute(
         text(
-            f"SELECT d.SlNo, d.AmtType, i.AcLedName, d.DrAmt, d.CrAmt, d.AgRefAmt "
+            f"SELECT d.SlNo, d.AcLedID, d.AmtType, i.AcLedName, d.DrAmt, d.CrAmt, d.AgRefAmt "
             f"FROM [TrnDtl{sh}] d, MstAcLed i WHERE d.[{sh}ID] = :i AND d.AcLedID = i.AcLedID ORDER BY d.SlNo"
         ),
         {"i": record_id},
@@ -118,8 +146,15 @@ def stage_voucher(conn: Connection, doc_id: int, record_id: int) -> StagedVouche
     conn.execute(text("DELETE FROM FmtVchAddnlFlds"))
 
     doc_date = header[f"{sh}Date"]
-    for n, ln in enumerate(lines, start=1):
-        agref = ln["AgRefAmt"] or 0
+    adjustments = _adjustment_texts(conn, sh, record_id, doc_date)
+    rows: list[dict] = []
+    for ln in lines:
+        rows.append({"byto": (ln["AmtType"] or "").strip()[:2], "desc": (ln["AcLedName"] or "")[:200], "dr": ln["DrAmt"] or 0, "cr": ln["CrAmt"] or 0, "ag": ln["AgRefAmt"] or 0})
+        # legacy fillAjdFldsInView puts a text row under a line that was adjusted; the print copies every grid row, text rows included
+        for t in adjustments.get(ln["AcLedID"], []):
+            rows.append({"byto": "", "desc": t[:200], "dr": 0, "cr": 0, "ag": 0})
+    for n, ln in enumerate(rows, start=1):
+        agref = ln["ag"]
         conn.execute(
             text(
                 "INSERT INTO FmtVchDtl (DocID, DocDate, SlNo, ByTo, LedgerDesc, DebitAmt, CreditAmt, AgntRefAmt, OnAcAmt) "
@@ -129,10 +164,10 @@ def stage_voucher(conn: Connection, doc_id: int, record_id: int) -> StagedVouche
                 "doc": doc_no,
                 "dt": doc_date,
                 "sl": n,
-                "byto": (ln["AmtType"] or "").strip()[:2],
-                "desc": (ln["AcLedName"] or "")[:200],
-                "dr": ln["DrAmt"] or 0,
-                "cr": ln["CrAmt"] or 0,
+                "byto": ln["byto"],
+                "desc": ln["desc"],
+                "dr": ln["dr"],
+                "cr": ln["cr"],
                 "ag": agref,
                 "oa": agref,  # the desktop writes the same grid column to both
             },
