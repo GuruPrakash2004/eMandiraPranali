@@ -19,7 +19,7 @@ const MODES = [
 const mb = (bytes) => `${((bytes || 0) / (1024 * 1024)).toFixed(1)} MB`
 
 /**
- * Global Settings > Welcome video (ADMIN). A library of MP4s (add your own or import the temple-videos folder), tick the ones in
+ * Global Settings > Welcome video (ADMIN). A library of MP4s (add your own or import the other_source_data/media/temple-videos folder), tick the ones in
  * play, and choose how one is picked: random on every sign-in, one per day, or a new one every N hours. The files and the settings
  * are kept on the server (no DB changes). The built-in two-clip welcome can be ticked as one more choice.
  */

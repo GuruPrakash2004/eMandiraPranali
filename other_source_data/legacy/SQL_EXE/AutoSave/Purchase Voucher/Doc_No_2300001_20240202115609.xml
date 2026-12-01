@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<C1FlexGrid version="4.6.20132.786">
+  <Control>
+    <AllowDragging>None</AllowDragging>
+    <AllowSorting>None</AllowSorting>
+    <SelectionMode>RowRange</SelectionMode>
+    <KeyActionEnter>None</KeyActionEnter>
+    <KeyActionTab>MoveAcross</KeyActionTab>
+    <DrawMode>OwnerDraw</DrawMode>
+    <BackColor>255, 255, 255</BackColor>
+    <ForeColor>0, 0, 0</ForeColor>
+    <VisualStyle>Custom</VisualStyle>
+    <BorderStyle>FixedSingle</BorderStyle>
+    <Cursor>Default</Cursor>
+    <Font>Microsoft Sans Serif, 9pt</Font>
+    <Margin>3, 4, 3, 4</Margin>
+    <MaximumSize>0, 0</MaximumSize>
+    <MinimumSize>0, 0</MinimumSize>
+    <RightToLeft>No</RightToLeft>
+    <Padding>0, 0, 0, 0</Padding>
+    <ImeMode>NoControl</ImeMode>
+  </Control>
+  <ColumnInfo>
+    <Count>9</Count>
+    <Fixed>0</Fixed>
+    <DefaultSize>100</DefaultSize>
+  </ColumnInfo>
+  <Columns>
+    <Column index="0">
+      <Style>26</Style>
+    </Column>
+    <Column index="1">
+      <Style>27</Style>
+    </Column>
+    <Column index="2">
+      <Style>28</Style>
+    </Column>
+    <Column index="3">
+      <Style>29</Style>
+    </Column>
+    <Column index="4">
+      <Visible>False</Visible>
+      <Style>30</Style>
+    </Column>
+    <Column index="5">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="6">
+      <Visible>False</Visible>
+      <AllowEditing>False</AllowEditing>
+      <Style>31</Style>
+    </Column>
+    <Column index="7">
+      <Visible>False</Visible>
+      <AllowEditing>False</AllowEditing>
+      <Style>32</Style>
+    </Column>
+    <Column index="8">
+      <Visible>False</Visible>
+      <AllowEditing>False</AllowEditing>
+      <Style>33</Style>
+    </Column>
+  </Columns>
+  <RowInfo>
+    <Count>2</Count>
+    <Fixed>1</Fixed>
+    <DefaultSize>20</DefaultSize>
+  </RowInfo>
+  <Rows />
+  <Cells>
+    <Cell index="0,0">
+      <Data>Dr/Cr</Data>
+    </Cell>
+    <Cell index="0,1">
+      <Data>Ledger</Data>
+    </Cell>
+    <Cell index="0,2">
+      <Data>Debit Amount</Data>
+    </Cell>
+    <Cell index="0,3">
+      <Data>Credit Amount</Data>
+    </Cell>
+    <Cell index="0,4">
+      <Data>Sel</Data>
+    </Cell>
+    <Cell index="0,6">
+      <Data>Agnst.Ref Amt</Data>
+    </Cell>
+    <Cell index="0,7">
+      <Data>New.Ref Amt</Data>
+    </Cell>
+    <Cell index="0,8">
+      <Data>Balance</Data>
+    </Cell>
+    <Cell index="1,0">
+      <Data>DR</Data>
+    </Cell>
+  </Cells>
+  <Styles>
+    <Style>
+      <Name>Normal</Name>
+      <Definition>Font:Microsoft Sans Serif, 9pt;BackColor:255, 255, 255;ForeColor:0, 0, 0;Border:Flat,1,Black,Both;</Definition>
+    </Style>
+    <Style>
+      <Name>Alternate</Name>
+      <Definition>BackColor:221, 235, 247;ForeColor:0, 0, 0;</Definition>
+    </Style>
+    <Style>
+      <Name>Fixed</Name>
+      <Definition>Font:Microsoft Sans Serif, 9pt;BackColor:240, 240, 240;ForeColor:0, 0, 0;Border:Flat,1,Black,Both;BackgroundImageLayout:Hide;</Definition>
+    </Style>
+    <Style>
+      <Name>Highlight</Name>
+      <Definition>BackColor:255, 128, 64;ForeColor:255, 255, 255;</Definition>
+    </Style>
+    <Style>
+      <Name>Focus</Name>
+      <Definition>BackColor:255, 255, 0;ForeColor:0, 0, 0;</Definition>
+    </Style>
+    <Style>
+      <Name>Editor</Name>
+    </Style>
+    <Style>
+      <Name>Search</Name>
+      <Definition>BackColor:Highlight;ForeColor:HighlightText;</Definition>
+    </Style>
+    <Style>
+      <Name>Frozen</Name>
+      <Definition>BackColor:Beige;</Definition>
+    </Style>
+    <Style>
+      <Name>NewRow</Name>
+      <Definition>ForeColor:GrayText;</Definition>
+    </Style>
+    <Style>
+      <Name>EmptyArea</Name>
+      <Definition>BackColor:128, 128, 128;Border:Flat,1,ControlDarkDark,Both;</Definition>
+    </Style>
+    <Style>
+      <Name>SelectedColumnHeader</Name>
+    </Style>
+    <Style>
+      <Name>SelectedRowHeader</Name>
+    </Style>
+    <Style>
+      <Name>GrandTotal</Name>
+      <Definition>BackColor:Black;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal0</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal1</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal2</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal3</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal4</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal5</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>FilterEditor</Name>
+    </Style>
+    <Style>
+      <Name>FirstCustomStyle</Name>
+    </Style>
+    <Style>
+      <Name>CustomStyle1</Name>
+    </Style>
+    <Style>
+      <Name>BLACK</Name>
+      <Definition>ForeColor:Black;</Definition>
+    </Style>
+    <Style>
+      <Name>RED</Name>
+      <Definition>ForeColor:DarkRed;</Definition>
+    </Style>
+    <Style>
+      <Name>BLUE</Name>
+      <Definition>ForeColor:Blue;</Definition>
+    </Style>
+    <Style>
+      <Name>bold</Name>
+      <Definition>Font:Microsoft Sans Serif, 8.25pt, style=Bold;</Definition>
+    </Style>
+    <Style>
+      <Definition>ComboList:"DR|CR";TextAlign:LeftCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>TextAlign:LeftCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"#.00";TextAlign:RightCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"#.00";TextAlign:RightCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>ComboList:"...";</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"#.00";</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"#.00";</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"#.00";</Definition>
+    </Style>
+  </Styles>
+</C1FlexGrid>

@@ -34,8 +34,8 @@ export default function AnalyticsSettingsDialog({ onClose }) {
       {!isLoading && !ready && (
         <Alert color="yellow" icon={<TriangleAlert size={16} />} title="Seva Analytics is not available yet">
           {!data?.configured
-            ? 'Set MD_LINK_SECRET in backend/.env (the same text as migration_and_dashboard/secrets/link-secret) and restart the backend.'
-            : 'Start the analytics service (migration_and_dashboard, port 8765), or ask an administrator to.'}
+            ? 'Set MD_LINK_SECRET in backend/.env (the same text as backend/analytics_service/secrets/link-secret) and restart the backend.'
+            : 'Start the analytics service (backend/analytics_service, port 8765), or ask an administrator to.'}
         </Alert>
       )}
       {ready && (

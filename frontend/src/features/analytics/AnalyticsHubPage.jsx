@@ -14,7 +14,7 @@ const TABS = [
 
 /**
  * Seva Analytics. The dashboard, the Google Sheet transfer and its settings are a separate small service
- * (migration_and_dashboard/, forwarded at /analytics). They are shown here, inside e-Mandira's own header and menu:
+ * (backend/analytics_service/, forwarded at /analytics). They are shown here, inside e-Mandira's own header and menu:
  * each tab asks the backend for a one-time sign-in link (embed=1, so the module leaves out its own header) and loads it
  * in the frame below. Transfer is ADMIN only; the settings are in Global Settings > Other Settings (also enforced on the server and in the module).
  */
@@ -84,8 +84,8 @@ export default function AnalyticsHubPage() {
       {!isLoading && !ready && (
         <Alert color="yellow" icon={<TriangleAlert size={16} />} title="Seva Analytics is not available yet">
           {!data?.configured
-            ? 'Set MD_LINK_SECRET in backend/.env (the same text as migration_and_dashboard/secrets/link-secret) and restart the backend.'
-            : 'Start the analytics service (migration_and_dashboard, port 8765), or ask an administrator to.'}
+            ? 'Set MD_LINK_SECRET in backend/.env (the same text as backend/analytics_service/secrets/link-secret) and restart the backend.'
+            : 'Start the analytics service (backend/analytics_service, port 8765), or ask an administrator to.'}
         </Alert>
       )}
 

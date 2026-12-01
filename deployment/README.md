@@ -5,14 +5,14 @@ Needs internet on the server for the first install (Python, the SQL Server ODBC 
 or see *Offline* below.
 
 ## 1. On the development PC - make the package
-Double-click **`deploy\Make-Package.cmd`**. It builds the website (if needed) and writes one zip to `_package\`:
+Double-click **`deployment\Make-Package.cmd`**. It builds the website (if needed) and writes one zip to `deployment\_package\`:
 the backend, `frontend\dist`, the print bridge, the report files and this installer - but **not** the Python environment,
 `node_modules`, `.git`, logs or your `.env` (no passwords travel). Use `-IncludeEnv` only if you want `.env` inside (keep the zip private).
 
 ## 2. On the server - install
 1. Copy the zip to the server and extract it to a **local disk**, e.g. `D:\eMandira` (not a network share or mapped drive - a Windows
    service cannot use those). Any path works, spaces included.
-2. Double-click **`deploy\Install-eMandira.cmd`** and click *Yes* when Windows asks for administrator rights.
+2. Double-click **`deployment\Install-eMandira.cmd`** and click *Yes* when Windows asks for administrator rights.
 3. Choose **1 Install / Repair** and answer the questions (folder, service name, port, database server / name / user / password).
 4. At the end it prints the addresses to open, for example `http://192.168.1.20:8030`.
 
@@ -44,9 +44,9 @@ The password comes from `-DbPassword` or, better, the `EMANDIRA_DB_PASSWORD` env
 1 = something failed. `-Mode Update | Restart | Status | Uninstall` work the same way; `-DryRun` shows what would be done without changing anything.
 
 ## Offline server (no internet)
-Put the files next to the installer before copying: `deploy\installers\python-3.12.10-amd64.exe`, `deploy\installers\msodbcsql.msi`,
-`deploy\installers\nssm-2.24-101-g897c7ad.zip` and, for the Python packages, `deploy\wheels\` (made with
-`pip download -r backend\requirements.txt -d deploy\wheels` on a PC with internet). `Make-Package` includes these folders.
+Put the files next to the installer before copying: `deployment\installers\python-3.12.10-amd64.exe`, `deployment\installers\msodbcsql.msi`,
+`deployment\installers\nssm-2.24-101-g897c7ad.zip` and, for the Python packages, `deployment\wheels\` (made with
+`pip download -r backend\requirements.txt -d deployment\wheels` on a PC with internet). `Make-Package` includes these folders.
 
 ## Still manual
 The **SAP Crystal Reports runtime (32-bit)** for printing the original `.rpt` formats (licensed SAP download - the installer checks for it
@@ -55,4 +55,4 @@ Print Agent setup from *Print Settings*.
 
 ## Where things are
 Logs: `backend\logs\service.log`, `service-error.log` (the "Uvicorn running on http://0.0.0.0:8030" line is written there - normal) and
-`install-<date>.log` for each run of the installer. The installer remembers your answers (never passwords) in `deploy\install-settings.json`.
+`install-<date>.log` for each run of the installer. The installer remembers your answers (never passwords) in `deployment\install-settings.json`.

@@ -249,7 +249,7 @@ function Get-PowerShellExe {
 # ----------------------------------------------------------------------------------------------------------------------
 # Downloads (TLS 1.2, retries, signature / hash checks)
 # ----------------------------------------------------------------------------------------------------------------------
-# Installers the user placed next to the script (deploy\installers or deploy\tools) win over the internet - for PCs without one.
+# Installers the user placed next to the script (deployment\installers or deployment\tools) win over the internet - for PCs without one.
 function Find-LocalInstaller([string]$filter) {
     foreach ($dir in @((Join-Path $PSScriptRoot 'installers'), (Join-Path $PSScriptRoot 'tools'))) {
         if (Test-Path -LiteralPath $dir) {
@@ -424,7 +424,7 @@ function Ensure-Python {
         $tmp = Join-Path $env:TEMP "python-$($script:PythonVersion)-amd64.exe"
         $cleanup = $true
         Write-Info "downloading $($script:PythonUrl)"
-        if (-not (Get-Download $script:PythonUrl $tmp)) { throw "Could not download Python. Check the internet connection, or put python-$($script:PythonVersion)-amd64.exe into deploy\installers and run this again." }
+        if (-not (Get-Download $script:PythonUrl $tmp)) { throw "Could not download Python. Check the internet connection, or put python-$($script:PythonVersion)-amd64.exe into deployment\installers and run this again." }
     } else { Write-Info "using the installer you provided: $tmp" }
     if (-not (Test-Signed $tmp 'Python Software Foundation')) { if ($cleanup) { Remove-Item -LiteralPath $tmp -Force }; throw 'The Python installer is not signed by the Python Software Foundation. Stopped for safety.' }
     Write-Info 'installing Python (about a minute)...'
@@ -531,7 +531,7 @@ function Ensure-Odbc {
     if (-not $tmp) {
         $tmp = Join-Path $env:TEMP 'msodbcsql18.msi'
         $cleanup = $true
-        if (-not (Get-Download $script:OdbcUrl $tmp)) { Write-Warn2 'Could not download the ODBC driver. Install "ODBC Driver 18 for SQL Server" from Microsoft by hand (or put msodbcsql.msi into deploy\installers).'; Add-Todo 'Install Microsoft ODBC Driver 18 for SQL Server (download failed).'; return }
+        if (-not (Get-Download $script:OdbcUrl $tmp)) { Write-Warn2 'Could not download the ODBC driver. Install "ODBC Driver 18 for SQL Server" from Microsoft by hand (or put msodbcsql.msi into deployment\installers).'; Add-Todo 'Install Microsoft ODBC Driver 18 for SQL Server (download failed).'; return }
     } else { Write-Info "using the installer you provided: $tmp" }
     if (-not (Test-Signed $tmp 'Microsoft Corporation')) { if ($cleanup) { Remove-Item -LiteralPath $tmp -Force }; throw 'The ODBC driver installer is not signed by Microsoft. Stopped for safety.' }
     $r = Invoke-Native 'msiexec.exe' @('/i', $tmp, 'IACCEPTMSODBCSQLLICENSETERMS=YES', '/qn', '/norestart') '' @{} -Dots
@@ -621,7 +621,7 @@ function Ensure-Venv([string]$backend, [string]$basePython, [bool]$refreshPackag
         $r = Invoke-Native $venvPy $pipArgs $backend @{} -Dots
         $wheels = Join-Path $PSScriptRoot 'wheels'
         if ($r.ExitCode -ne 0 -and (Test-Path -LiteralPath $wheels)) {
-            Write-Info 'the internet install failed; trying the offline packages in deploy\wheels ...'
+            Write-Info 'the internet install failed; trying the offline packages in deployment\wheels ...'
             $r = Invoke-Native $venvPy ($pipArgs + @('--no-index', '--find-links', $wheels)) $backend @{} -Dots
         }
         if ($r.ExitCode -ne 0) {

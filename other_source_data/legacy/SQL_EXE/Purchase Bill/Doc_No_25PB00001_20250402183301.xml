@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="utf-8"?>
+<C1FlexGrid version="4.6.20132.786">
+  <Control>
+    <AllowDragging>None</AllowDragging>
+    <AllowSorting>None</AllowSorting>
+    <SelectionMode>RowRange</SelectionMode>
+    <KeyActionEnter>MoveAcross</KeyActionEnter>
+    <KeyActionTab>MoveAcross</KeyActionTab>
+    <DrawMode>OwnerDraw</DrawMode>
+    <BackColor>255, 255, 255</BackColor>
+    <ForeColor>0, 0, 0</ForeColor>
+    <VisualStyle>Custom</VisualStyle>
+    <BorderStyle>FixedSingle</BorderStyle>
+    <Cursor>Default</Cursor>
+    <Font>Microsoft Sans Serif, 12pt</Font>
+    <Margin>3, 4, 3, 4</Margin>
+    <MaximumSize>0, 0</MaximumSize>
+    <MinimumSize>0, 0</MinimumSize>
+    <RightToLeft>No</RightToLeft>
+    <Padding>0, 0, 0, 0</Padding>
+    <ImeMode>NoControl</ImeMode>
+  </Control>
+  <ColumnInfo>
+    <Count>24</Count>
+    <Fixed>1</Fixed>
+    <DefaultSize>125</DefaultSize>
+  </ColumnInfo>
+  <Columns>
+    <Column index="0">
+      <Width>72</Width>
+      <Style>26</Style>
+    </Column>
+    <Column index="1">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="2">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="3">
+      <Style>27</Style>
+    </Column>
+    <Column index="4">
+      <Style>28</Style>
+    </Column>
+    <Column index="5">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="7">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="8">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="9">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="10">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="12">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="13">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="14">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="15">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="16">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="17">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="18">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="19">
+      <Visible>False</Visible>
+    </Column>
+    <Column index="20">
+      <Style>29</Style>
+    </Column>
+    <Column index="21">
+      <Visible>False</Visible>
+      <Style>30</Style>
+    </Column>
+    <Column index="22">
+      <Style>31</Style>
+    </Column>
+    <Column index="23">
+      <Style>32</Style>
+    </Column>
+  </Columns>
+  <RowInfo>
+    <Count>2</Count>
+    <Fixed>1</Fixed>
+    <DefaultSize>25</DefaultSize>
+  </RowInfo>
+  <Rows />
+  <Cells>
+    <Cell index="0,0">
+      <Style>24</Style>
+      <Data>Sl No</Data>
+    </Cell>
+    <Cell index="0,2">
+      <Data>ITEMSlno</Data>
+    </Cell>
+    <Cell index="0,3">
+      <Style>23</Style>
+      <Data>Item Code</Data>
+    </Cell>
+    <Cell index="0,4">
+      <Style>24</Style>
+      <Data>Item Name</Data>
+    </Cell>
+    <Cell index="0,5">
+      <Data>Description</Data>
+    </Cell>
+    <Cell index="0,6">
+      <Style>24</Style>
+      <Data>UOM</Data>
+    </Cell>
+    <Cell index="0,7">
+      <Style>24</Style>
+      <Data>ShortClosed</Data>
+    </Cell>
+    <Cell index="0,8">
+      <Style>24</Style>
+      <Data>ShortClosed Date</Data>
+    </Cell>
+    <Cell index="0,9">
+      <Style>24</Style>
+      <Data>ShortClosed By</Data>
+    </Cell>
+    <Cell index="0,10">
+      <Style>24</Style>
+      <Data>ShortClosed Qty</Data>
+    </Cell>
+    <Cell index="0,11">
+      <Style>24</Style>
+      <Data>QOH</Data>
+    </Cell>
+    <Cell index="0,13">
+      <Style>24</Style>
+    </Cell>
+    <Cell index="0,14">
+      <Data> Slno</Data>
+    </Cell>
+    <Cell index="0,15">
+      <Style>24</Style>
+    </Cell>
+    <Cell index="0,16">
+      <Style>24</Style>
+      <Data>Cum Qty</Data>
+    </Cell>
+    <Cell index="0,17">
+      <Style>24</Style>
+      <Data>Pend Qty</Data>
+    </Cell>
+    <Cell index="0,18">
+      <Data>Conv Fact</Data>
+    </Cell>
+    <Cell index="0,19">
+      <Style>24</Style>
+      <Data>Doc Cum Qty</Data>
+    </Cell>
+    <Cell index="0,20">
+      <Style>23</Style>
+      <Data>PB Qty</Data>
+    </Cell>
+    <Cell index="0,21">
+      <Style>24</Style>
+      <Data>STKPB Qty</Data>
+    </Cell>
+    <Cell index="0,22">
+      <Style>23</Style>
+      <Data>PB Rate</Data>
+    </Cell>
+    <Cell index="0,23">
+      <Style>24</Style>
+      <Data>PB Amt</Data>
+    </Cell>
+    <Cell index="1,0">
+      <Data type="System.Int32">1</Data>
+    </Cell>
+    <Cell index="1,3">
+      <Data />
+    </Cell>
+    <Cell index="1,23">
+      <Data>0.00</Data>
+    </Cell>
+  </Cells>
+  <Styles>
+    <Style>
+      <Name>Normal</Name>
+      <Definition>Font:Microsoft Sans Serif, 12pt;BackColor:255, 255, 255;ForeColor:0, 0, 0;Border:Flat,1,Black,Both;</Definition>
+    </Style>
+    <Style>
+      <Name>Alternate</Name>
+      <Definition>BackColor:221, 235, 247;ForeColor:0, 0, 0;</Definition>
+    </Style>
+    <Style>
+      <Name>Fixed</Name>
+      <Definition>Font:Microsoft Sans Serif, 12pt;BackColor:240, 240, 240;ForeColor:0, 0, 0;Border:Flat,1,Black,Both;BackgroundImageLayout:Hide;</Definition>
+    </Style>
+    <Style>
+      <Name>Highlight</Name>
+      <Definition>BackColor:255, 128, 0;ForeColor:255, 255, 255;</Definition>
+    </Style>
+    <Style>
+      <Name>Focus</Name>
+      <Definition>BackColor:234, 207, 21;ForeColor:0, 0, 0;</Definition>
+    </Style>
+    <Style>
+      <Name>Editor</Name>
+    </Style>
+    <Style>
+      <Name>Search</Name>
+      <Definition>BackColor:Highlight;ForeColor:HighlightText;</Definition>
+    </Style>
+    <Style>
+      <Name>Frozen</Name>
+      <Definition>BackColor:Beige;</Definition>
+    </Style>
+    <Style>
+      <Name>NewRow</Name>
+      <Definition>ForeColor:GrayText;</Definition>
+    </Style>
+    <Style>
+      <Name>EmptyArea</Name>
+      <Definition>BackColor:128, 128, 128;Border:Flat,1,ControlDarkDark,Both;</Definition>
+    </Style>
+    <Style>
+      <Name>SelectedColumnHeader</Name>
+    </Style>
+    <Style>
+      <Name>SelectedRowHeader</Name>
+    </Style>
+    <Style>
+      <Name>GrandTotal</Name>
+      <Definition>BackColor:Black;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal0</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal1</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal2</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal3</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal4</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>Subtotal5</Name>
+      <Definition>BackColor:ControlDarkDark;ForeColor:White;</Definition>
+    </Style>
+    <Style>
+      <Name>FilterEditor</Name>
+    </Style>
+    <Style>
+      <Name>FirstCustomStyle</Name>
+    </Style>
+    <Style>
+      <Name>CustomStyle1</Name>
+    </Style>
+    <Style>
+      <Name>BLACK</Name>
+      <Definition>ForeColor:Black;</Definition>
+    </Style>
+    <Style>
+      <Name>RED</Name>
+      <Definition>ForeColor:Brown;</Definition>
+    </Style>
+    <Style>
+      <Name>BLUE</Name>
+      <Definition>ForeColor:Blue;</Definition>
+    </Style>
+    <Style>
+      <Name>bold</Name>
+      <Definition>Font:Microsoft Sans Serif, 8.25pt, style=Bold;</Definition>
+    </Style>
+    <Style>
+      <Definition>TextAlign:LeftCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>TextAlign:LeftCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>TextAlign:LeftCenter;</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"0.00";</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"0.00";</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"0.00";</Definition>
+    </Style>
+    <Style>
+      <Definition>Format:"0.00";</Definition>
+    </Style>
+  </Styles>
+</C1FlexGrid>

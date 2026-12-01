@@ -1,4 +1,4 @@
-"""One-time sign-in link to the Seva Analytics sidecar (migration_and_dashboard/, port of host-snippets/python.py).
+"""One-time sign-in link to the Seva Analytics sidecar (backend/analytics_service/, port of host-snippets/python.py).
 
 The module trusts a short HS256 token from this app: user id, name, roles, expiry, one-time id. The secret is MD_LINK_SECRET
 in .env (the same text as the module's secrets/link-secret). Nothing here touches the temple database except reading names.

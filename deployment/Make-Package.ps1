@@ -5,9 +5,9 @@
 
 .DESCRIPTION
     Run on the development PC (double-click Make-Package.cmd). On the server: extract the zip anywhere (for example D:\eMandira),
-    double-click deploy\Install-eMandira.cmd, choose 1.
+    double-click deployment\Install-eMandira.cmd, choose 1.
 
-.PARAMETER OutputDir   Where the zip is written (default: <app>\_package).
+.PARAMETER OutputDir   Where the zip is written (default: <app>\deployment\_package).
 .PARAMETER Build       Rebuild the website with "npm run build" first (default: only when frontend\dist is missing or older than the source).
 .PARAMETER NoBuild     Never build; use frontend\dist as it is.
 .PARAMETER IncludeEnv  Also put backend\.env and runtime_db_settings.json into the zip (they hold passwords - keep the zip private).
@@ -28,10 +28,10 @@ function Say([string]$text, [string]$color = 'Gray') { Write-Host $text -Foregro
 
 try {
     $root = Split-Path -Parent $PSScriptRoot
-    foreach ($need in @('backend\app\main.py', 'backend\requirements.txt', 'frontend\package.json', 'deploy\Install-eMandira.ps1')) {
+    foreach ($need in @('backend\app\main.py', 'backend\requirements.txt', 'frontend\package.json', 'deployment\Install-eMandira.ps1')) {
         if (-not (Test-Path -LiteralPath (Join-Path $root $need))) { throw "This does not look like the application folder: $need is missing." }
     }
-    if (-not $OutputDir) { $OutputDir = Join-Path $root '_package' }
+    if (-not $OutputDir) { $OutputDir = Join-Path $root 'deployment\_package' }
     $dist = Join-Path $root 'frontend\dist'
     $distIndex = Join-Path $dist 'index.html'
 
@@ -85,13 +85,13 @@ try {
 
     $backendSkipFiles = @('*.pyc', '*.log')
     if (-not $IncludeEnv) { $backendSkipFiles += @('.env', 'runtime_db_settings.json') }
-    Copy-Tree (Join-Path $root 'backend') (Join-Path $top 'backend') @('.venv', 'logs', '__pycache__', '.pytest_cache', 'tests', 'welcome_media') $backendSkipFiles
+    Copy-Tree (Join-Path $root 'backend') (Join-Path $top 'backend') @('.venv', 'logs', '__pycache__', '.pytest_cache', 'tests', 'welcome_media', 'data', 'secrets') $backendSkipFiles
     Copy-Tree $dist (Join-Path $top 'frontend\dist')
-    Copy-Tree (Join-Path $root 'deploy') (Join-Path $top 'deploy') @('_package', 'installers', 'wheels') @('install-settings.json')
-    $installers = Join-Path $root 'deploy\installers'
-    if (Test-Path -LiteralPath $installers) { Copy-Tree $installers (Join-Path $top 'deploy\installers') }     # offline installers travel along
-    $wheels = Join-Path $root 'deploy\wheels'
-    if (Test-Path -LiteralPath $wheels) { Copy-Tree $wheels (Join-Path $top 'deploy\wheels') }
+    Copy-Tree (Join-Path $root 'deployment') (Join-Path $top 'deployment') @('_package', 'installers', 'wheels') @('install-settings.json')
+    $installers = Join-Path $root 'deployment\installers'
+    if (Test-Path -LiteralPath $installers) { Copy-Tree $installers (Join-Path $top 'deployment\installers') }     # offline installers travel along
+    $wheels = Join-Path $root 'deployment\wheels'
+    if (Test-Path -LiteralPath $wheels) { Copy-Tree $wheels (Join-Path $top 'deployment\wheels') }
     if (Test-Path -LiteralPath (Join-Path $root 'README.md')) { Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $top }
 
     $commit = ''
@@ -101,7 +101,7 @@ try {
         "source commit : $commit",
         "contains .env : $($IncludeEnv.IsPresent)",
         '',
-        'On the server: extract this zip (for example to D:\eMandira), open the deploy folder, double-click Install-eMandira.cmd and choose 1.'
+        'On the server: extract this zip (for example to D:\eMandira), open the deployment folder, double-click Install-eMandira.cmd and choose 1.'
     )
     Set-Content -LiteralPath (Join-Path $top 'PACKAGE-INFO.txt') -Value $info -Encoding UTF8
 
@@ -120,7 +120,7 @@ try {
     Say "Package ready ($mb MB):" Green
     Say "    $zip" White
     Say ''
-    Say 'Copy it to the server, extract it (for example to D:\eMandira), run deploy\Install-eMandira.cmd and choose 1.' Gray
+    Say 'Copy it to the server, extract it (for example to D:\eMandira), run deployment\Install-eMandira.cmd and choose 1.' Gray
     if (-not $IncludeEnv) { Say 'The database password is NOT in the package - the installer asks for it on the server.' Gray }
     else { Say 'WARNING: this zip contains backend\.env (passwords). Keep it private.' Yellow }
 } catch {

@@ -1,4 +1,4 @@
-"""Start the Seva Analytics sidecar (migration_and_dashboard/) with the backend's own database login.
+"""Start the Seva Analytics sidecar (backend/analytics_service/) with the backend's own database login.
 
     cd backend
     .venv\\Scripts\\python.exe tools\\run_analytics.py [serve|check|transfer-check] [--db vTmplSLV]
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE = ROOT / "migration_and_dashboard"
+MODULE = ROOT / "backend" / "analytics_service"
 sys.path.insert(0, str(ROOT / "backend"))
 
 
@@ -36,7 +36,7 @@ def main(argv: list[str]) -> int:
     db = argv[argv.index("--db") + 1] if "--db" in argv else "vTmplSLV"
     py = MODULE / ".venv" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")
     if not py.exists():
-        print(f"The module's Python is missing: {py}. Run `uv sync --extra mssql` in migration_and_dashboard first.")
+        print(f"The module's Python is missing: {py}. Run `uv sync --extra mssql` in backend/analytics_service first.")
         return 2
     env = dict(os.environ, MD_DATABASE_URL=database_url(db))
     cmd = [str(py), "-m", "app.cli", "check"] if mode == "check" else [str(py), "-m", "app"]

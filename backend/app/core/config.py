@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # Folder of the built frontend that the backend serves at "/" (blank = ../frontend/dist next to the backend).
     frontend_dist: str = ""
     frontend_origins: str = "http://localhost:5173"
-    # Seva Analytics sidecar (migration_and_dashboard/): where it listens, and the secret shared with its secrets/link-secret
+    # Seva Analytics sidecar (backend/analytics_service/): where it listens, and the secret shared with its secrets/link-secret
     analytics_url: str = "http://127.0.0.1:8765"
     md_link_secret: str = ""
 

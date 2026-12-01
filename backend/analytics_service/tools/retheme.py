@@ -1,6 +1,6 @@
 """Makes the e-Mandira versions of the module's stylesheets from softpay's originals:
 
-    uv run python tools/retheme.py          (from migration_and_dashboard/)
+    uv run python tools/retheme.py          (from backend/analytics_service/)
 
 web/dashboard.css, web/transfer.css and web/settings.css stay exactly as softpay wrote them (so a later softpay change can be
 copied across unchanged); this writes web/<name>.themed.css next to them, and the pages load the .themed ones, then emandira.css.
