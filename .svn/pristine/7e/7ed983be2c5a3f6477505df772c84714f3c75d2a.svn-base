@@ -1,1 +1,0 @@
-import{h as a,f as s}from"./index-UF8HnpKN.js";const i=()=>s("/audit-log/filters"),u=t=>s("/audit-log",{params:t}),d=t=>a("/audit-log",{params:{before:t}}),g=t=>s("/audit-log/documents",{params:{kind:t}});export{g as a,i as g,u as l,d as p};

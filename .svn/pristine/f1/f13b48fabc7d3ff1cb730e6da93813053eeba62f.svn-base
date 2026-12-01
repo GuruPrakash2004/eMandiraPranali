@@ -1,1 +1,0 @@
-function r(t,{decimals:n=2}={}){return`₹ ${(Number(t)||0).toLocaleString("en-IN",{minimumFractionDigits:n,maximumFractionDigits:n})}`}function o(t){const n=i=>String(i).padStart(2,"0");return`${t.getFullYear()}-${n(t.getMonth()+1)}-${n(t.getDate())}`}export{r as f,o as i};
