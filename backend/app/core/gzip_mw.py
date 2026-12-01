@@ -9,7 +9,7 @@ from __future__ import annotations
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-_SKIP_PATH_PARTS = ("/welcome", "/print", "/attachments", "/export", "/template")
+_SKIP_PATH_PARTS = ("/welcome", "/print", "/attachments", "/export", "/template", "/analytics")
 
 
 class SelectiveGZipMiddleware:

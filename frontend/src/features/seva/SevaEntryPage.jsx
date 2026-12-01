@@ -105,8 +105,10 @@ export default function SevaEntryPage() {
   const setValue = (code, v) => setValues((cur) => ({ ...cur, [code]: v }))
   const dateCodes = new Set(fields.filter((f) => f.FldDataType === 'Date').map((f) => f.FldCode))
 
-  // The Designer's own mandatory rules, evaluated against what is on screen.
-  const errors = docFieldErrors(fields, values)
+  const [splitOn, setSplitOn] = useState(false)
+  const [splitParts, setSplitParts] = useState([])
+  // The Designer's own mandatory rules, evaluated against what is on screen (the single-payment fields are not asked while the bill is split).
+  const errors = docFieldErrors(fields, values, splitOn ? SPLIT_PAY_CODES : [])
   if (has('KNAME') && !String(values.KNAME || '').trim()) errors.KNAME = errors.KNAME || 'Name should not be blank'
   const extraBad = extraSevas.find((s) => !(s.rate > 0))
   const firstError = Object.values(errors)[0] || (dates.length === 0 ? 'Add at least one seva date' : null) || (extraBad ? `${extraBad.label}: ${extraBad.rate === null ? 'the rate is still loading' : 'no rate is set for this seva'}` : null)
@@ -132,8 +134,6 @@ export default function SevaEntryPage() {
   const mainAmount = amountTyped ? Number(amountEdit.value) : effRate * dates.length
   const totalAmt = mainAmount + extraRate * dates.length
   // Split payment: the bill paid in parts by different modes (WebSplitPayment). The header mirrors the main part.
-  const [splitOn, setSplitOn] = useState(false)
-  const [splitParts, setSplitParts] = useState([])
   const refModes = refRequiredModes(fields, 'PAYMENT')
   const splitErr = splitError(splitOn, splitParts, totalAmt, refModes)
   const alertify = useBillAlertify({
@@ -534,9 +534,8 @@ export default function SevaEntryPage() {
                 total={totalAmt}
                 readOnly={readOnly}
                 refModes={refModes}
-                fallbackAccount={values.LEDID && String(values.PAYMENT || '').toUpperCase() === 'CASH' ? { led_id: Number(values.LEDID), label: '' } : null}
                 bills={!viewId && extraSevas.length ? [{ label: mainSevaName || 'Main seva', amount: mainAmount }, ...extraSevas.map((x) => ({ label: x.label, amount: (Number(x.rate) || 0) * dates.length }))] : []}
-                onMain={(m) => setValues((cur) => ({ ...cur, PAYMENT: m.mode, LEDID: m.led_id, REFNO: m.ref_no || '', ...(String(m.mode).toUpperCase() === 'CHEQUE' ? { CHQNO: m.ref_no || '', CHQDATE: m.chq_date || '', BANKNAME: m.bank_name || '' } : {}) }))}
+                onMain={(m) => setValues((cur) => ({ ...cur, PAYMENT: m.mode, REFNO: m.ref_no || '', ...(String(m.mode).toUpperCase() === 'CHEQUE' ? { CHQNO: m.ref_no || '', CHQDATE: m.chq_date || '' } : {}) }))}
               />
               <Checkbox mt="md" label="Regular Devotee" color="kumkum" styles={{ input: { border: '2px solid var(--vt-badge-ink)', cursor: 'pointer' }, label: { fontWeight: 600, cursor: 'pointer' } }} checked={regular} disabled={readOnly} onChange={(e) => setRegular(e.currentTarget.checked)} />
               {!viewId && (

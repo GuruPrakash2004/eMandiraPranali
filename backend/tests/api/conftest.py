@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.core.fy import get_active_fy
-from app.core.security import create_token
+from app.core.security import SESSION_COOKIE, create_session
 from app.main import app
 
 from ._routes import endpoints
@@ -43,12 +43,11 @@ def db_ready():
 
 @pytest.fixture(scope="session")
 def admin_headers(db_ready):
-    """Bearer token for the ADMIN user, minted directly so tests need no login
+    """Session cookie for the ADMIN user, created directly so tests need no login
     password. Read-only: nothing here writes to the database."""
     with get_engine().connect() as c:
         uid = c.execute(text("SELECT UserID FROM MstUser WHERE UserCode='ADMIN' AND Inactive<>'Y'")).scalar()
         if uid is None:
             pytest.skip("no active ADMIN user in MstUser")
         fy = get_active_fy(c)
-    tok = create_token(subject=str(uid), extra={"type": "access", "fy": fy.id})
-    return {"Authorization": f"Bearer {tok}"}
+    return {"Cookie": f"{SESSION_COOKIE}={create_session(uid, fy.id)}"}

@@ -107,6 +107,7 @@ def custom_filter_values(crid: int, table: str, code: str, conn: Connection = De
 class CustomRunBody(BaseModel):
     date_filters: list[dict] = []
     list_filters: list[dict] = []
+    view: dict | None = None  # the popup's on-screen list: {quick, filters: {col: text}, sort: {i, dir}} (Excel / Email follow it)
 
 
 @router.post("/custom/{crid}/run")
@@ -118,9 +119,11 @@ def run_custom_report(crid: int, body: CustomRunBody, conn: Connection = Depends
 def export_custom_report(crid: int, body: CustomRunBody, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
     from fastapi import Response
 
-    result = custom_reports_service.run_report(conn, crid=crid, date_filters=body.date_filters, list_filters=body.list_filters)
+    from app.api.v1.exports import _company_name
+
+    result = custom_reports_service.apply_view(custom_reports_service.run_report(conn, crid=crid, date_filters=body.date_filters, list_filters=body.list_filters), body.view)
     return Response(
-        content=custom_reports_service.export_xls(result),
+        content=custom_reports_service.export_xls(result, _company_name(conn)),
         media_type="application/vnd.ms-excel",
         headers={"Content-Disposition": 'attachment; filename="report.xls"'},
     )
@@ -149,9 +152,11 @@ def email_custom_report(crid: int, body: CustomEmailBody, conn: Connection = Dep
     for a in to + cc:
         if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", a):
             raise HTTPException(422, f"The below email address is not valid... {a}")
-    result = custom_reports_service.run_report(conn, crid=crid, date_filters=body.date_filters, list_filters=body.list_filters)
+    from app.api.v1.exports import _company_name
+
+    result = custom_reports_service.apply_view(custom_reports_service.run_report(conn, crid=crid, date_filters=body.date_filters, list_filters=body.list_filters), body.view)
     name = re.sub(r"[^A-Za-z0-9_ -]", "", result["title"]) or "Report"
-    mail.send_mail(conn, to, body.subject or result["title"], body.message or f"Please find the report {result['title']} attached.", attachment=(f"{name}.xls", custom_reports_service.export_xls(result)), cc=cc)
+    mail.send_mail(conn, to, body.subject or result["title"], body.message or f"Please find the report {result['title']} attached.", attachment=(f"{name}.xls", custom_reports_service.export_xls(result, _company_name(conn))), cc=cc)
     return {"message": f"Mail sent to {len(to)} recipient(s)"}
 
 

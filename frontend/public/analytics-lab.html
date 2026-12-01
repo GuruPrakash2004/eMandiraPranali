@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>e-Mandira responsive lab</title>
+<style>
+  :root { --maroon: #7a1f1f; --ivory: #fbf6ec; --line: #eadfd3; --ink: #2a211c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 "Noto Sans", system-ui, sans-serif; background: #efe6d6; color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 14px; background: var(--ivory); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font: 400 18px Marcellus, Georgia, serif; }
+  button, select { font: inherit; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--maroon); cursor: pointer; font-weight: 600; }
+  button[aria-pressed="true"] { background: var(--maroon); color: #fbf6ec; border-color: var(--maroon); }
+  #msg { margin-left: auto; font-size: 12px; max-width: 52ch; }
+  main { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px 24px; overflow-x: auto; }
+  figure { margin: 0; flex: none; }
+  figcaption { margin-bottom: 4px; font-size: 12px; }
+  .box { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 2px 10px rgba(90, 20, 20, .12); }
+  iframe { border: 0; transform-origin: 0 0; display: block; background: #fff; }
+  .bad { color: #c62828; font-weight: 700; }
+  .ok { color: #2e7d32; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>e-Mandira responsive lab</h1>
+  <select id="page" aria-label="Page"></select>
+  <span id="views"></span>
+  <label>Zoom <input id="zoom" type="range" min="35" max="110" value="50" /> <span id="zv">50%</span></label>
+  <button id="theme" aria-pressed="false">Dark theme</button>
+  <button id="scanbtn">Scan this page</button>
+  <button id="sweepbtn">Sweep every page at every width</button>
+  <span id="msg"></span>
+</header>
+<main id="grid"></main>
+<script>
+  // Large, medium and small screens side by side: every frame is a real browser viewport of that width, scaled to fit. The frames are
+  // same-origin with this page, so the lab can drive and measure them. It needs an e-Mandira session in this browser for the app pages
+  // (sign in once at /login); the /analytics pages use their own session.
+  const DEVICES = [['Large (laptop)', 1440, 900], ['Medium (tablet)', 820, 1100], ['Small (phone)', 390, 844]];
+  const WIDTHS = [1920, 1440, 1280, 1024, 900, 768, 600, 480, 390, 360, 320];     // the sweep
+  const PAGES = [
+    ['App', [['Dashboard', '/'], ['Seva Entry', '/sevas'], ['Donation Receipt', '/donations'], ['Hall Booking', '/halls'], ['Hall Booking Entry', '/halls/entry'], ['Hall Status', '/halls/status'],
+      ['Group Seva', '/group-seva'], ['Payment Voucher', '/vouchers/payment'], ['Receipt Voucher', '/vouchers/receipt'], ['Reports', '/reports'], ['Day Book', '/reports/day-book'], ['Party Ledger', '/reports/party-ledger'],
+      ['Panchanga', '/panchanga'], ['Masters: Sevas', '/masters/1265'], ['Masters: Sannidhi', '/masters/1255'], ['Stock Balance', '/inventory/stock-balance'],
+      ['Admin Master', '/settings/admin-master'], ['Global Settings', '/settings/admin-master?tab=global-settings'], ['Menu Settings', '/settings/admin-master?tab=menu'], ['Audit Trail', '/audit-trail'], ['Ask the Data', '/ask-data']]],
+    ['Seva Analytics', [['Analytics (in e-Mandira)', '/analytics-hub'], ['Analytics dashboard (frame)', '/analytics/?embed=1'], ['Analytics transfer (frame)', '/analytics/transfer?embed=1'], ['Analytics settings (frame)', '/analytics/settings?embed=1']]],
+    ['Sign in', [['Login', '/login']]],
+  ];
+  let page = '/', zoom = 0.5, view = '';
+  const grid = document.getElementById('grid'), msg = document.getElementById('msg'), sel = document.getElementById('page');
+  const frames = () => [...document.querySelectorAll('main iframe')];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  PAGES.forEach(([group, items]) => {
+    const og = document.createElement('optgroup'); og.label = group;
+    items.forEach(([label, url]) => { const o = document.createElement('option'); o.value = url; o.textContent = label; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  sel.onchange = () => { page = sel.value; view = ''; build(); setTimeout(showViews, 3500); };
+
+  function build() {
+    grid.innerHTML = '';
+    DEVICES.forEach(([name, w, h]) => {
+      const fig = document.createElement('figure');
+      fig.innerHTML = `<figcaption><b>${name}</b> ${w} x ${h}</figcaption>`;
+      const box = document.createElement('div');
+      box.className = 'box'; box.style.width = w * zoom + 'px'; box.style.height = h * zoom + 'px';
+      const f = document.createElement('iframe');
+      f.width = w; f.height = h; f.title = name; f.dataset.name = name;
+      f.style.transform = `scale(${zoom})`; f.src = page;
+      f.addEventListener('load', () => { if (view) pick(f, view); });
+      box.appendChild(f); fig.appendChild(box); grid.appendChild(fig);
+    });
+  }
+  // the analytics dashboard's own view tabs, read from the large frame
+  function pick(f, name) { const t = [...(f.contentDocument?.querySelectorAll('.an-tab') || [])].find((x) => x.textContent.trim() === name); if (t) t.click(); }
+  function showViews() {
+    const holder = document.getElementById('views'); holder.innerHTML = '';
+    [...(frames()[0]?.contentDocument?.querySelectorAll('.an-tab') || [])].map((t) => t.textContent.trim()).forEach((name) => {
+      const b = document.createElement('button'); b.textContent = name; b.setAttribute('aria-pressed', name === view);
+      b.onclick = () => { view = name; frames().forEach((f) => pick(f, name)); [...holder.children].forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+      holder.appendChild(b);
+    });
+  }
+  document.getElementById('zoom').oninput = (e) => { zoom = e.target.value / 100; document.getElementById('zv').textContent = e.target.value + '%'; build(); };
+  const tb = document.getElementById('theme');
+  tb.onclick = () => {
+    const dark = tb.getAttribute('aria-pressed') !== 'true';
+    tb.setAttribute('aria-pressed', dark);
+    localStorage.setItem('mantine-color-scheme-value', dark ? 'dark' : 'light');
+    document.querySelectorAll('iframe').forEach((f) => f.contentWindow?.dispatchEvent(new StorageEvent('storage', { key: 'mantine-color-scheme-value' })));
+    if (!page.startsWith('/analytics/')) build();       // the app reads the choice at start-up; the analytics pages follow it live
+  };
+
+  // ---------------------------------------------------------------- the scan
+  // For one frame: the page scrolling sideways, an element sticking out past the screen edge, and two pieces of text drawn over each
+  // other. Text boxes are the words' own boxes (a centred label inside a big box is not an overlap); text cut off with "..." counts as
+  // only as wide as its box; anything inside a scrolling or clipping parent is allowed to be wider than the screen.
+  function scanDoc(doc, win) {
+    const issues = [], W = doc.documentElement.clientWidth;
+    if (doc.documentElement.scrollWidth > W + 1) issues.push(`page scrolls sideways: content ${doc.documentElement.scrollWidth}px in a ${W}px screen`);
+    const leaves = [];
+    doc.querySelectorAll('body *').forEach((el) => {
+      if (el.closest('script,style,svg,[hidden],[aria-hidden="true"]') || el.children.length) return;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+      const cs = win.getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) return;
+      const range = doc.createRange(); range.selectNodeContents(el);
+      const truncated = el.scrollWidth > el.clientWidth + 1 && /(hidden|clip)/.test(cs.overflowX);
+      let r = truncated ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      let hiddenByParent = false, scrolls = false, pinned = cs.position === 'fixed' || cs.position === 'sticky', left = r.left, right = r.right, top = r.top, bottom = r.bottom;
+      for (let p = el.parentElement; p && p !== doc.body; p = p.parentElement) {
+        const o = win.getComputedStyle(p);
+        if (o.display === 'none' || o.visibility === 'hidden') hiddenByParent = true;
+        if (o.position === 'fixed' || o.position === 'sticky') pinned = true;
+        if (/(auto|scroll|hidden|clip)/.test(o.overflowX) || /(auto|scroll|hidden|clip)/.test(o.overflowY)) {
+          // only the part inside a clipping or scrolling parent can be seen: clip the words' box to it
+          if (/(auto|scroll|hidden|clip)/.test(o.overflowX)) scrolls = true;
+          const c = p.getBoundingClientRect();
+          if (/(auto|scroll|hidden|clip)/.test(o.overflowX)) { left = Math.max(left, c.left); right = Math.min(right, c.right); }
+          if (/(auto|scroll|hidden|clip)/.test(o.overflowY)) { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }
+        }
+      }
+      if (hiddenByParent || right - left < 2 || bottom - top < 2) return;          // clipped away completely
+      if (r.right <= 0 || r.left >= W) return;                                      // wholly off the screen: a closed drawer, not a bug
+      r = { left, right, top, bottom, width: right - left, height: bottom - top };
+      const overlay = !!el.closest('.mantine-Popover-dropdown, .mantine-Menu-dropdown, .mantine-Select-dropdown, .mantine-Combobox-dropdown, .mantine-Tooltip-tooltip, [role="dialog"], [role="listbox"], [role="menu"], [data-portal]');
+      leaves.push({ el, r, scrolls, pinned, overlay, text: (el.textContent || '').trim().slice(0, 36) });
+    });
+    leaves.forEach(({ r, scrolls, text }) => {
+      if (!scrolls && (r.right > W + 1 || r.left < -1)) issues.push(`sticks out of the screen: "${text}" (${Math.round(r.left)}..${Math.round(r.right)} of ${W})`);
+    });
+    for (let i = 0; i < leaves.length; i++) {
+      for (let j = i + 1; j < leaves.length; j++) {
+        if (leaves[i].pinned !== leaves[j].pinned) continue;      // page text scrolling under a pinned bar or header is layering, not an overlap
+        if (leaves[i].overlay !== leaves[j].overlay) continue;    // a pop-up, menu or dialog floats over the page on purpose
+        const a = leaves[i].r, b = leaves[j].r;
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        const small = Math.min(a.width * a.height, b.width * b.height);
+        // tight stacked lines (a wordmark over its tagline) touch by a pixel or two; only a real share of the smaller text being covered counts
+        if (w > 3 && h > 3 && w * h > 30 && w * h > 0.25 * small) issues.push(`text overlaps: "${leaves[i].text}" and "${leaves[j].text}" (${Math.round(w)}x${Math.round(h)}px)`);
+      }
+    }
+    return [...new Set(issues)];
+  }
+  window.scan = () => Object.fromEntries(frames().filter((f) => f.contentDocument?.body).map((f) => [f.dataset.name, scanDoc(f.contentDocument, f.contentWindow)]));
+  document.getElementById('scanbtn').onclick = () => {
+    const out = window.scan(), n = Object.values(out).reduce((t, a) => t + a.length, 0);
+    msg.innerHTML = n ? `<span class="bad">${n} problem${n === 1 ? '' : 's'}</span> (console: window.scan())` : '<span class="ok">No overflow or overlap found on this page</span>';
+    console.log(out);
+  };
+
+  // ---------------------------------------------------------------- the sweep: every page at every width, one frame at a time
+  // Results land in window.sweepResults = { "<page> @ <width>": [issues] } (only entries with problems), progress in window.sweepProgress.
+  async function settled(f, max = 14000) {
+    const t0 = Date.now(); let quiet = 0;
+    while (Date.now() - t0 < max) {
+      await wait(400);
+      const d = f.contentDocument;
+      if (!d || d.readyState !== 'complete') { quiet = 0; continue; }
+      const busy = d.querySelector('.mantine-Skeleton-root, .mantine-Loader-root, [aria-busy="true"], .stx-loader');
+      quiet = busy ? 0 : quiet + 1;
+      if (quiet >= 3) return true;
+    }
+    return false;
+  }
+  window.sweep = async (only) => {
+    const list = PAGES.flatMap(([, items]) => items).filter(([, u]) => !only || only.includes(u));
+    window.sweepResults = {}; window.sweepProgress = { done: 0, total: list.length * WIDTHS.length, current: '' };
+    const holder = document.createElement('div'); holder.style.cssText = 'position:fixed;left:-99999px;top:0';
+    document.body.appendChild(holder);
+    for (const [label, url] of list) {
+      for (const w of WIDTHS) {
+        window.sweepProgress.current = `${label} @ ${w}`;
+        const f = document.createElement('iframe'); f.width = w; f.height = 900; holder.appendChild(f);
+        f.src = url;
+        const ok = await settled(f);
+        const issues = f.contentDocument?.body ? scanDoc(f.contentDocument, f.contentWindow) : ['did not load'];
+        if (!ok) issues.push('(still loading after 14 s: measured as it was)');
+        if (issues.length) window.sweepResults[`${label} @ ${w}`] = issues;
+        f.remove(); window.sweepProgress.done++;
+      }
+    }
+    holder.remove(); window.sweepProgress.current = 'finished';
+    return window.sweepResults;
+  };
+  document.getElementById('sweepbtn').onclick = async () => {
+    msg.textContent = 'Sweeping...';
+    const t = setInterval(() => { const p = window.sweepProgress; msg.textContent = `Sweeping ${p.done}/${p.total}: ${p.current}`; }, 700);
+    const res = await window.sweep();
+    clearInterval(t);
+    const n = Object.keys(res).length;
+    msg.innerHTML = n ? `<span class="bad">${n} page/width combinations with problems</span> (console: window.sweepResults)` : '<span class="ok">No overflow or overlap anywhere</span>';
+    console.log(res);
+  };
+
+  localStorage.setItem('mantine-color-scheme-value', 'light');
+  build(); setTimeout(showViews, 3500);
+</script>
+</body>
+</html>

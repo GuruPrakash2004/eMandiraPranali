@@ -8,7 +8,7 @@ feature works without anyone running scripts.
 Strict limits, so the legacy EXE keeps working side by side:
   * only the four tables below are ever created (new tables; no existing table or column is touched);
   * each is `IF NOT EXISTS`, so running it again does nothing;
-  * one extra data row: the "Ask the Data" menu entry (same shape as the other web-only menu rows), only when absent;
+  * two extra data rows: the "Ask the Data" and "Seva Analytics" menu entries (same shape as the other web-only menu rows), each only when absent;
   * missing COLUMNS of tables the database already has are added (add_missing_columns), from app/core/schema_manifest.json
     (made from the reference DB by tools/make_schema_manifest.py): always nullable, never identity or computed, never
     dropped / renamed / retyped, never a table the database does not have (those features show "not available");
@@ -89,6 +89,13 @@ _ASK_MENU = """
     SELECT (SELECT MAX(MenuItemID) + 1 FROM MstMenu), 'Ask the Data', 'SVTMNU',
            (SELECT MAX(Menuindex) + 1 FROM MstMenu WHERE MenuItemType = 4), 4, 0, 'N', 'Y', '', '', '', 'N', 'Y', 'AskData.aspx', 'N'
     WHERE NOT EXISTS (SELECT 1 FROM MstMenu WHERE MenuItemCaption = 'Ask the Data')"""
+
+_ANALYTICS_MENU = """
+    INSERT INTO MstMenu (MenuItemID, MenuItemCaption, MenuItemName, Menuindex, MenuItemType, DocID, CustomReport, MenuShow, FrmName,
+                         IconName, MenuGroupName, IsSepReq, WebMenuShow, WebUrlPage, PWAMenuShow)
+    SELECT (SELECT MAX(MenuItemID) + 1 FROM MstMenu), 'Seva Analytics', 'SVTMNU',
+           (SELECT MAX(Menuindex) + 1 FROM MstMenu WHERE MenuItemType = 4), 4, 0, 'N', 'Y', '', '', '', 'N', 'Y', 'Analytics.aspx', 'N'
+    WHERE NOT EXISTS (SELECT 1 FROM MstMenu WHERE MenuItemCaption = 'Seva Analytics')"""
 
 
 MANIFEST_PATH = Path(__file__).with_name("schema_manifest.json")
@@ -218,6 +225,12 @@ def provision(conn: Connection | None = None, _own: bool = False) -> list[str]:
                     done.append("Ask the Data menu")
         except Exception as exc:  # noqa: BLE001
             log.warning("web tables: could not add the Ask the Data menu row (%s)", str(exc).splitlines()[0][:160])
+    try:  # the Seva Analytics menu row needs no table of its own (the sidecar keeps its own state)
+        with _Step(conn, _own):
+            if conn.execute(text(_ANALYTICS_MENU)).rowcount:
+                done.append("Seva Analytics menu")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("web tables: could not add the Seva Analytics menu row (%s)", str(exc).splitlines()[0][:160])
     last_report["tables_created"] = list(done)
     try:
         cols = add_missing_columns(conn, own=_own)

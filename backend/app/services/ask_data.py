@@ -264,7 +264,7 @@ def _catalog(conn: Connection) -> dict:
 
 
 def user_fy(conn: Connection, fin_year_id: int | None) -> tuple[dt.date, dt.date] | None:
-    """The user's working financial year (JWT claim), else the active one; None if MstCompFinYear is unusable."""
+    """The user's working financial year (from the login session), else the active one; None if MstCompFinYear is unusable."""
     from app.core import fy as fy_mod
 
     try:

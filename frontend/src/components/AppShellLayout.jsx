@@ -92,6 +92,7 @@ export const CAPTION_ROUTE = {
   'Stock Ledger Report': '/inventory/stock-ledger-report',
   'Audit Trail': '/audit-trail',
   'Ask the Data': '/ask-data',
+  'Seva Analytics': '/analytics-hub',
   // Already-built screens whose exact MstMenu caption was never added here —
   // confirmed against the live DB (MenuItemID 1, 809, 1287, 1728, 1405).
   'Import from Excel': '/settings/import-excel',
@@ -178,6 +179,7 @@ const EXTRA_SEARCH_LINKS = [
   { caption: 'Subsidiary Reports', to: '/reports?tab=catalog', group: 'Reports', keywords: 'catalog subsidiary' },
   { caption: 'PDF Generator', to: '/reports/pdf-generator', group: 'Reports', keywords: 'pdf bulk receipts print' },
   { caption: 'Ask the Data', to: '/ask-data', group: 'Reports', adminOnly: true, keywords: 'ai question sql chart query natural language' },
+  { caption: 'Seva Analytics', to: '/analytics-hub', group: 'Reports', keywords: 'dashboard google sheet seva income popular forecast insights' },
   { caption: 'Audit Trail', to: '/audit-trail', group: 'Administration', adminOnly: true, keywords: 'log history who changed' },
   { caption: 'Import from Excel', to: '/settings/import-excel', group: 'Administration', adminOnly: true, keywords: 'upload xls bulk import' },
   { alias: true, caption: 'Admin Master', to: '/settings/admin-master', group: 'Administration', adminOnly: true, keywords: 'settings administration' },

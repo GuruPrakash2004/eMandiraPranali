@@ -290,7 +290,7 @@ export function LabelPrintDialog({ docId, recordId, onClose }) {
           </Group>
           <ScrollArea h={260} type="auto">
             {labels.length === 0 ? <Text size="sm" c="dimmed" p="sm">{templates.length === 0 ? 'No label template yet. Press New template to design one.' : 'Pick a template and press Load to see the labels.'}</Text> : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))', gap: 8 }}>
                 {labels.map((l, i) => <div key={i} style={{ border: '1px dashed var(--vt-line)', borderRadius: 8, padding: 8, whiteSpace: 'pre-line', fontSize: 13 }}>{l}</div>)}
               </div>
             )}

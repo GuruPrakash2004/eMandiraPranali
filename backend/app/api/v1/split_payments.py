@@ -17,7 +17,7 @@ router = APIRouter(prefix="/split-payments", tags=["split-payments"])
 class SplitPartIn(BaseModel):
     mode: str = Field(min_length=1, max_length=20)
     amount: float
-    led_id: int
+    led_id: int = 0  # 0 = resolved by the server (split_payment.resolve_account)
     ref_no: str = Field("", max_length=60)
     chq_date: date | None = None
     bank_name: str = Field("", max_length=60)

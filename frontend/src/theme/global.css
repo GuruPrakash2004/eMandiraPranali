@@ -227,6 +227,23 @@ body {
   padding-inline: var(--app-shell-padding, 16px);
 }
 
+/* Tablets and phones: the ribbon's two groups no longer fit on one line, so it becomes two rows. Row one: the action buttons, which
+   swipe sideways (no scrollbar, never wrapping onto a third row). Row two: Options and the record arrows, flush right. */
+@media (max-width: 991px) {
+  .vt-action-bar { height: 112px; }
+  .vt-action-bar-card { flex-wrap: wrap !important; row-gap: 4px; align-content: center; }
+  .vt-action-bar-card > :first-child {
+    flex: 1 1 100% !important;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .vt-action-bar-card > :first-child::-webkit-scrollbar { display: none; }
+  .vt-action-bar-card > :first-child > * { flex-shrink: 0; }
+  .vt-action-bar-card > :nth-child(2) { flex: 1 1 100% !important; justify-content: flex-end; }
+}
+
 /* Additional Information / footer blocks: caption on the left, value on the right. */
 .vt-inline-fields .mantine-InputWrapper-root,
 .vt-inline-fields .mantine-Checkbox-root {
@@ -246,7 +263,9 @@ body {
 }
 
 /* Right side of an entry screen's title row (bill no and date): flush to the right edge on every screen. */
-.vt-header-right { margin-left: auto; }
+.vt-header-right { margin-left: auto; max-width: 100%; }
+/* ... and on a phone the bill no and date wrap onto two lines instead of making the page wider than the screen */
+.vt-header-right .mantine-Group-root { flex-wrap: wrap !important; }
 
 /* A locked bill date (saved record, or the date is fixed by the document rules) must stay clearly readable, not greyed out. */
 .vt-docdate-locked .mantine-DateInput-input,

@@ -74,6 +74,7 @@ namespace RptBridge
                 || Environment.GetEnvironmentVariable("RPT_SET_DEFAULT_PRINTER") == "1")
                 _mayChangeDefault = true;
             new System.Threading.Thread(PrepareDefaultPrinter) { IsBackground = true }.Start();
+            new System.Threading.Thread(KeepPrintersWarm) { IsBackground = true }.Start();
 
             var listener = new HttpListener();
             listener.Prefixes.Add("http://127.0.0.1:" + port + "/"); // loopback only
@@ -119,6 +120,26 @@ namespace RptBridge
                 Console.Out.WriteLine("[printers] default set to '" + target + "' for this service: " + (ok ? "ok" : "failed " + Marshal.GetLastWin32Error()) + " (" + sw.ElapsedMilliseconds + "ms)");
             }
             catch (Exception ex) { Console.Out.WriteLine("[printers] could not prepare the default printer: " + ex.Message); }
+        }
+
+        // Crystal asks the spooler for the printer list / default printer on (nearly) every export. When a network printer
+        // connection on this PC is offline, Windows re-reads it every ~minute and the caller waits 8-48 s - so one preview in
+        // every few took that long (measured: 0.2 s, 8.4 s, 0.2 s, 8.4 s ...). Reading the same lists from this background
+        // thread every 15 s takes those waits here, where nobody is waiting, and keeps the spooler's answer fresh for the render.
+        private static void KeepPrintersWarm()
+        {
+            while (true)
+            {
+                try
+                {
+                    var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string p in PrinterSettings.InstalledPrinters) set.Add(p);
+                    string def = new PrinterSettings().PrinterName; // also resolves the default printer
+                    _printers = set; _printersAt = DateTime.UtcNow;
+                }
+                catch { }
+                System.Threading.Thread.Sleep(15000);
+            }
         }
 
         // ---- fonts ----------------------------------------------------------------------------------------------

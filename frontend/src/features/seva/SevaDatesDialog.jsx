@@ -339,7 +339,7 @@ const CSS = `
 .vt-sd-title { font-family:Marcellus,Georgia,serif; font-size:20px; color:#F4E1A6; }
 .vt-sd-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:14px 18px 10px; display:flex; flex-direction:column; gap:12px; }
 .vt-sd-cal { border:1px solid var(--vt-line); border-radius:12px; background:var(--vt-sandal); }
-.vt-sd-months { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; padding:10px; }
+.vt-sd-months { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); gap:10px; padding:10px; }
 .vt-sd-month { background:var(--vt-surface); border:1px solid var(--vt-line); border-radius:12px; padding:8px 8px 10px; transition:box-shadow .15s ease,border-color .15s ease; }
 .vt-sd-month.cur { border-color:var(--vt-accent); box-shadow:0 0 0 1px var(--vt-accent) inset; }
 .vt-sd-mtitle { font-family:Marcellus,Georgia,serif; font-size:15px; color:var(--vt-accent); text-transform:uppercase; letter-spacing:.6px; margin-bottom:4px; }

@@ -11,7 +11,6 @@ PyMySQL==1.1.1  # for DB_ENGINE=mysql (fresh sample schema, local dev)
 #   pip install pyodbc==5.1.0
 pyodbc==5.1.0; sys_platform == "win32"
 
-python-jose[cryptography]==3.3.0
 passlib[argon2]==1.7.4
 pycryptodome==3.20.0
 python-multipart==0.0.9
@@ -38,3 +37,4 @@ sqlparse
 kaleido
 flask
 anthropic
+openpyxl==3.1.5

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import * as authApi from '../api/endpoints/auth'
-import { clearSession, getAccessToken, setSession } from '../api/api'
+import { clearSession, isSignedIn, setSession } from '../api/api'
 
 const AuthContext = createContext(null)
 
@@ -9,7 +9,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!getAccessToken()) {
+    if (!isSignedIn()) {
       setLoading(false)
       return
     }
@@ -28,6 +28,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    authApi.logout().catch(() => {}) // ends the server-side session and clears the cookie
     clearSession()
     setUser(null)
   }

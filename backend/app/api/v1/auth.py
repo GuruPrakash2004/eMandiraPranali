@@ -1,9 +1,9 @@
-"""Login / session — port of `frmLogin` (doc 07 §5.1)."""
+"""Login / session (server-side session cookie, no tokens) — port of `frmLogin` (doc 07 §5.1)."""
 from __future__ import annotations
 
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -12,7 +12,16 @@ from app.core import audit
 from app.core.db import get_conn, with_transaction
 from app.core.fy import get_active_fy, get_fy_by_id, list_fys
 from app.core.legacy_crypto import decrypt, encrypt
-from app.core.security import CurrentUser, create_token, get_current_user
+from app.core.security import (
+    SESSION_COOKIE,
+    CurrentUser,
+    clear_session_cookie,
+    create_session,
+    destroy_session,
+    get_current_user,
+    set_session_cookie,
+    set_session_fy,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -23,8 +32,6 @@ class LoginRequest(BaseModel):
 
 
 class LoginResponse(BaseModel):
-    access_token: str
-    refresh_token: str
     user_code: str
     user_name: str
     role_id: int
@@ -62,7 +69,7 @@ def _password_ok_against_policy(conn: Connection, new_password: str) -> str | No
 
 
 @router.post("/login", response_model=LoginResponse)
-def login(body: LoginRequest, conn: Connection = Depends(get_conn)):
+def login(body: LoginRequest, request: Request, response: Response, conn: Connection = Depends(get_conn)):
     row = conn.execute(
         text("SELECT UserID, UserCode, UserName, LoginPwd, RoleID, Inactive, PwdResetDt FROM MstUser WHERE UserCode = :u"), {"u": body.username}
     ).mappings().first()
@@ -91,15 +98,13 @@ def login(body: LoginRequest, conn: Connection = Depends(get_conn)):
         if (date.today() - reset_dt).days >= expiry_days:
             password_expired = True
 
-    access = create_token(subject=str(row["UserID"]), extra={"type": "access", "fy": fy.id})
-    refresh = create_token(subject=str(row["UserID"]), extra={"type": "refresh", "fy": fy.id}, days=7)
+    destroy_session(request.cookies.get(SESSION_COOKIE))  # never reuse a previous session id
+    set_session_cookie(response, request, create_session(row["UserID"], fy.id))
 
     with with_transaction() as tconn:
         audit.record(tconn, entity="Login", entity_id=row["UserID"], action="A", user_code=row["UserCode"])
 
     return LoginResponse(
-        access_token=access,
-        refresh_token=refresh,
         user_code=row["UserCode"],
         user_name=row["UserName"] or row["UserCode"],
         role_id=row["RoleID"] or 0,
@@ -109,29 +114,11 @@ def login(body: LoginRequest, conn: Connection = Depends(get_conn)):
     )
 
 
-@router.post("/refresh", response_model=LoginResponse)
-def refresh(refresh_token: str, conn: Connection = Depends(get_conn)):
-    from app.core.security import decode_token
-
-    payload = decode_token(refresh_token)
-    if payload.get("type") != "refresh":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong token type")
-    user_id = int(payload["sub"])
-    row = conn.execute(text("SELECT UserCode, UserName, RoleID, Inactive FROM MstUser WHERE UserID = :id"), {"id": user_id}).mappings().first()
-    if row is None or (row["Inactive"] or "N").strip().upper() == "Y":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found or inactive")
-    fy = get_fy_by_id(conn, int(payload["fy"])) if payload.get("fy") else get_active_fy(conn)
-    access = create_token(subject=str(user_id), extra={"type": "access", "fy": fy.id})
-    new_refresh = create_token(subject=str(user_id), extra={"type": "refresh", "fy": fy.id}, days=7)
-    return LoginResponse(
-        access_token=access,
-        refresh_token=new_refresh,
-        user_code=row["UserCode"],
-        user_name=row["UserName"] or row["UserCode"],
-        role_id=row["RoleID"] or 0,
-        financial_year_id=fy.id,
-        financial_year_label=f"{fy.start_date:%d-%b-%Y} - {fy.end_date:%d-%b-%Y}",
-    )
+@router.post("/logout")
+def logout(request: Request, response: Response):
+    destroy_session(request.cookies.get(SESSION_COOKIE))
+    clear_session_cookie(response)
+    return {"message": "Signed out"}
 
 
 @router.post("/change-password")
@@ -164,18 +151,17 @@ def me(user: CurrentUser = Depends(get_current_user), conn: Connection = Depends
 
 
 @router.put("/financial-years/{fy_id}/select", response_model=LoginResponse)
-def select_financial_year(fy_id: int, user: CurrentUser = Depends(get_current_user), conn: Connection = Depends(get_conn)):
+def select_financial_year(fy_id: int, request: Request, user: CurrentUser = Depends(get_current_user), conn: Connection = Depends(get_conn)):
     """
     Work in another financial year (this user's session only - the company's Active year, which the old EXE also reads,
-    is not touched). Returns fresh tokens carrying the chosen year.
+    is not touched).
     """
     fy = get_fy_by_id(conn, fy_id)
     row = conn.execute(text("SELECT UserCode, UserName, RoleID FROM MstUser WHERE UserID = :id"), {"id": user.user_id}).mappings().first()
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    set_session_fy(request.cookies.get(SESSION_COOKIE), fy.id)
     return LoginResponse(
-        access_token=create_token(subject=str(user.user_id), extra={"type": "access", "fy": fy.id}),
-        refresh_token=create_token(subject=str(user.user_id), extra={"type": "refresh", "fy": fy.id}, days=7),
         user_code=row["UserCode"],
         user_name=row["UserName"] or row["UserCode"],
         role_id=row["RoleID"] or 0,

@@ -1,15 +1,14 @@
 """
 Customer / Supplier Ledger — port of legacy FrmRptPartyLedger (menus "Customer Ledger" / "Supplier Ledger").
 
-Per party (customers = LedType C; suppliers = S and J): an opening line ('.OP', everything posted before the From date, shown on the
-Debit side when it is a debit balance and on the Credit side when a credit balance), then every posting in the period (TrnHdrAcc /
+Per party (customers = LedType C; suppliers = S and J): an opening line ('.OP', everything posted before the From date, kept ONLY when it is a
+debit balance, exactly like the EXE: `having sum(DrAmt - CrAmt) > 0`; a credit opening is dropped), then every posting in the period (TrnHdrAcc /
 TrnDtlAcc) with Doc Type, Doc No, Doc Ref, Doc Date, Due Date, Debit, Credit and a running Dr/Cr balance per party.
 The legacy grid then subtotals Debit and Credit per party and in a grand total; those lines are returned here as `subtotals` / `totals`.
 
-Two deliberate differences from the EXE (it is a report, nothing is written):
-  * the EXE keeps the opening only when it is a debit (`having sum(DrAmt - CrAmt) > 0`) although its own code handles a credit opening;
-    a supplier's usual credit opening would be dropped and every running balance wrong, so credit openings are kept here;
+One deliberate difference from the EXE (it is a report, nothing is written):
   * the EXE's Narration column is empty outside one client database; the posting's narration (TrnHdrAcc.Narrn) is shown.
+Credit openings are dropped on purpose to match the EXE exactly (user decision 2026-11-11, verified in the decompiled ShowLedger).
 """
 from __future__ import annotations
 
@@ -77,7 +76,7 @@ def ledger(conn: Connection, *, kind: str, d1: date, d2: date, ac_ids: list[int]
         text(
             "SELECT a.PartyCode, a.PartyName, a.AcLedID, SUM(d.DrAmt - d.CrAmt) AS Net FROM TrnHdrAcc h JOIN TrnDtlAcc d ON h.AccID = d.AccID "
             f"JOIN vwAcLed a ON d.AcLedID = a.AcLedID WHERE a.LedType IN ({tin}) AND h.TrnDate < :d1{flt} "
-            "GROUP BY a.PartyCode, a.PartyName, a.AcLedID HAVING SUM(d.DrAmt - d.CrAmt) <> 0"
+            "GROUP BY a.PartyCode, a.PartyName, a.AcLedID HAVING SUM(d.DrAmt - d.CrAmt) > 0"
         ),
         params,
     ).mappings().all()
@@ -103,8 +102,8 @@ def ledger(conn: Connection, *, kind: str, d1: date, d2: date, ac_ids: list[int]
         bal = 0.0
         dr_sum = cr_sum = 0.0
         head = {"code": p["code"], "name": p["name"], "ac_led_id": p["ac_led_id"]}
-        if abs(p["open"]) > 0.004:
-            dr, cr = (p["open"], 0.0) if p["open"] > 0 else (0.0, -p["open"])
+        if p["open"] > 0.004:  # EXE: debit openings only
+            dr, cr = p["open"], 0.0
             bal += dr - cr
             dr_sum += dr
             cr_sum += cr

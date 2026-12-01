@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="{{THEME}}" data-palette="{{PALETTE}}" data-font="{{FONT}}" data-embed="{{EMBED}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="{{BASE}}/static/theme-sync.js"></script>
+<title>{{TITLE}} - {{APP}}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="{{BASE}}/static/theme.css">
+<link rel="stylesheet" href="{{BASE}}/static/settings.themed.css">
+<link rel="stylesheet" href="{{BASE}}/static/emandira.css">
+</head>
+<body data-base="{{BASE}}">
+<!-- same layout as softpay's Global Settings > Restriction Setting -->
+<div class="rs-wrap md-settings" id="rsRoot">
+    <div class="md-top">
+        <a class="md-brand" href="{{HOME}}" target="_top" title="{{APP}}"><img class="md-logo md-logo-light" src="{{BASE}}/static/brand-lockup.png" alt="{{APP}}"><img class="md-logo md-logo-dark" src="{{BASE}}/static/brand-lockup-dark.png" alt=""></a>
+        <a href="{{HOME}}" target="_top">&larr; Back to {{APP}} dashboard</a>
+        <a href="{{BASE}}/">Analytical Dashboard</a>
+        <a href="{{BASE}}/transfer">Transfer to Google Sheets</a>
+        <span class="md-user">{{USER}}</span>
+    </div>
+    <div class="rs-intro">
+        Where the data goes and who did what. Application: <b id="rsDb">...</b>
+    </div>
+    <div class="rs-tabs" role="tablist" id="rsTabs"></div>
+    <div class="rs-msg" id="rsMsg" role="status" hidden></div>
+    <div class="rs-panel" id="rsPanel" role="tabpanel">Loading...</div>
+</div>
+<script src="{{BASE}}/static/settings.js"></script>
+</body>
+</html>

@@ -13,7 +13,7 @@ and the manual verification transcript in the project chat history):
 - Legacy 3DES password crypto — round-trips real `MstUser.LoginPwd` values
 - Amount-in-words — matches 214/215 distinct real (amount, words) pairs in the DB
   (the 1 outlier is a pre-existing data bug in the legacy DB itself)
-- Login, JWT auth, financial-year resolution, menu + 12-bit rights
+- Login, server-side session-cookie auth, financial-year resolution, menu + 12-bit rights
 - **Seva Entry**: create → writes `TrnHdrSEVA` + `TrnDtlSevaDates` + auto
   Receipt Voucher (`TrnHdrRCPTVCH`/`TrnDtlRCPTVCH`) + balanced GL posting
   (`TrnHdrAcc`/`TrnDtlAcc`), exactly matching the legacy write-set

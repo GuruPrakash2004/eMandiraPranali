@@ -37,6 +37,7 @@ const PdfGeneratorPage = lazy(() => import('./features/reports/PdfGeneratorPage'
 const AuditTrailPage = lazy(() => import('./features/audit/AuditTrailPage'))
 const AuditLogPage = lazy(() => import('./features/audit/AuditLogPage'))
 const AskDataPage = lazy(() => import('./features/askdata/AskDataPage'))
+const AnalyticsHubPage = lazy(() => import('./features/analytics/AnalyticsHubPage'))
 const DailySalesPage = lazy(() => import('./features/tradeReports/SalesReports').then((m) => ({ default: m.DailySalesPage })))
 const ProductSalesPage = lazy(() => import('./features/tradeReports/SalesReports').then((m) => ({ default: m.ProductSalesPage })))
 const ImportFromExcelPage = lazy(() => import('./features/settings/ImportFromExcelPage'))
@@ -137,6 +138,7 @@ export default function App() {
           <Route path="/audit-trail" element={<AuditTrailPage />} />
           <Route path="/audit-log" element={<AuditLogPage />} />
           <Route path="/ask-data" element={<AskDataPage />} />
+          <Route path="/analytics-hub" element={<AnalyticsHubPage />} />
           <Route path="/reports/daily-sales" element={<DailySalesPage />} />
           <Route path="/reports/product-sales" element={<ProductSalesPage />} />
           <Route path="/settings/import-excel" element={<ImportFromExcelPage />} />

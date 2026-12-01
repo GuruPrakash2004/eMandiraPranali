@@ -736,10 +736,6 @@ function Ensure-EnvFile([string]$backend, [string]$venvPy, [int]$port) {
         Set-EnvLine $lines 'DB_TRUST_CERT' (Cur 'DB_TRUST_CERT' 'yes')
         Set-EnvLine $lines 'DB_ENGINE' (Cur 'DB_ENGINE' 'pyodbc')
 
-        $secret = Cur 'JWT_SECRET' ''
-        if (-not $secret -or $secret -eq 'change-me' -or ($exampleMap.ContainsKey('JWT_SECRET') -and $secret -eq $exampleMap['JWT_SECRET'])) { $secret = New-RandomSecret; Write-Info 'a new random login-token secret was generated' }
-        Set-EnvLine $lines 'JWT_SECRET' $secret
-
         if (-not $exists -and -not $current.ContainsKey('LEGACY_CRYPTO_KEY')) {
             Write-Host ''
             Write-Info 'Legacy password key: it must be the same key the old vTemple7.exe uses, or existing users cannot log in.'

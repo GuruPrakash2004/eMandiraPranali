@@ -91,8 +91,8 @@ def list_fys(conn: Connection) -> list[FinancialYear]:
 
 def get_user_fy(user: CurrentUser = Depends(get_current_user), conn: Connection = Depends(get_conn)) -> FinancialYear:
     """
-    Dependency: the FY the user is currently working in. Prefers the JWT's
-    `fy` claim (set at login / switched via PUT /financial-years/{id}/select);
+    Dependency: the FY the user is currently working in. Prefers the session's
+    FY (set at login / switched via PUT /financial-years/{id}/select);
     falls back to the active company FY.
     """
     if user.fin_year_id:

@@ -36,7 +36,7 @@ export default function MenuSettingsPage() {
 
       {!items && [0, 1].map((i) => <Skeleton key={i} height={160} radius="md" />)}
 
-      <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', alignItems: 'start' }}>
         {grouped.map((g) => {
           const shown = g.items.filter((m) => m.show).length
           return (

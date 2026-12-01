@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActionIcon, Button, Card, Checkbox, Collapse, Grid, Group, Modal, ScrollArea, Select, Stack, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core'
+import { Button, Card, Checkbox, Grid, Group, Modal, ScrollArea, Select, Stack, Table, Text, TextInput, Textarea, Tooltip, UnstyledButton } from '@mantine/core'
 import { DatePickerInput } from '../../components/ui/AppDates'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { notifications } from '@mantine/notifications'
-import { ChevronDown, ChevronUp, Eraser, FileSpreadsheet, KeyRound, ListFilter, Mail, Palette, Play, Save, Search, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Eraser, FileSpreadsheet, KeyRound, ListFilter, Mail, Palette, Play, Save, Search, Trash2, Upload, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import * as reportsApi from '../../api/endpoints/reports'
@@ -39,23 +39,10 @@ export default function CustomReportsPanel() {
   const [selRow, setSelRow] = useState(null)
   const [pickFor, setPickFor] = useState(null)
   const [result, setResult] = useState(null)
-  // the rows table under the buttons can be folded away (Preview / Print / Excel / Email still use the same rows); remembered in this browser
-  const [rowsOpen, setRowsOpen] = useState(() => {
-    try {
-      return localStorage.getItem('vt-custom-rows-open') !== 'n'
-    } catch {
-      return true
-    }
-  })
-  const toggleRows = () =>
-    setRowsOpen((o) => {
-      try {
-        localStorage.setItem('vt-custom-rows-open', o ? 'n' : 'y')
-      } catch {
-        /* private mode: lasts this session */
-      }
-      return !o
-    })
+  const [resultOpen, setResultOpen] = useState(false) // the report's rows open in a popup, with Preview / Print / Excel / Email
+  const [sort, setSort] = useState(null) // { i: column index, dir: 'asc' | 'desc' }
+  const [colFilter, setColFilter] = useState({}) // column index -> text
+  const [quick, setQuick] = useState('')
   const [running, setRunning] = useState(false)
   const [emailOpen, setEmailOpen] = useState(false)
   const [rightsOpen, setRightsOpen] = useState(false)
@@ -73,7 +60,11 @@ export default function CustomReportsPanel() {
     setPicked([])
     setSelRow(null)
     setResult(null)
+    setResultOpen(false)
   }, [def])
+
+  // a new result starts with no sort / filter
+  useEffect(() => { setSort(null); setColFilter({}); setQuick('') }, [result])
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -99,11 +90,14 @@ export default function CustomReportsPanel() {
       }, {})
     ),
   })
+  // Excel and Email carry the popup's on-screen list (search, column filters, sort), in the standard company / report-name sheet
+  const bodyWithView = () => ({ ...body(), view: { quick, filters: Object.fromEntries(Object.entries(colFilter).filter(([, t]) => t && t.trim())), sort } })
   async function view() {
     if (!crid) return notifications.show({ message: 'Choose a report first', color: 'red' })
     setRunning(true)
     try {
       setResult(await reportsApi.runCustomReport(crid, body()))
+      setResultOpen(true)
     } catch (e) {
       notifications.show({ message: e?.response?.data?.detail || 'Could not run the report', color: 'red' })
     } finally {
@@ -112,7 +106,7 @@ export default function CustomReportsPanel() {
   }
   async function toExcel() {
     try {
-      const blob = await reportsApi.exportCustomReport(crid, body())
+      const blob = await reportsApi.exportCustomReport(crid, bodyWithView())
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -123,9 +117,37 @@ export default function CustomReportsPanel() {
       notifications.show({ message: e?.response?.data?.detail || 'Could not export', color: 'red' })
     }
   }
+  // the popup's list: quick search + per-column filters (match what is shown) and click-to-sort; Print follows what is on screen
+  const visibleRows = useMemo(() => {
+    if (!result) return []
+    const q = quick.trim().toLowerCase()
+    const cf = Object.entries(colFilter).filter(([, t]) => t.trim()).map(([i, t]) => [Number(i), t.trim().toLowerCase()])
+    let rows = result.rows.filter((r) => (!q || r.some((v) => fmtCell(v).toLowerCase().includes(q))) && cf.every(([i, t]) => fmtCell(r[i]).toLowerCase().includes(t)))
+    if (sort) {
+      const { i, dir } = sort
+      const k = dir === 'asc' ? 1 : -1
+      rows = [...rows].sort((a, b) => {
+        const x = a[i], y = b[i]
+        if (x == null && y == null) return 0
+        if (x == null) return 1
+        if (y == null) return -1
+        return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' })) * k
+      })
+    }
+    return rows
+  }, [result, quick, colFilter, sort])
+  const filtered = result ? visibleRows.length !== result.rows.length : false
+  const visibleTotals = useMemo(() => {
+    if (!result) return {}
+    if (!filtered) return result.totals || {}
+    const t = {}
+    result.columns.forEach((c, i) => { if (result.totals?.[c.key] != null) t[c.key] = visibleRows.reduce((a, r) => a + (typeof r[i] === 'number' ? r[i] : 0), 0) })
+    return t
+  }, [result, visibleRows, filtered])
+  const cycleSort = (i) => setSort((s) => (!s || s.i !== i ? { i, dir: 'asc' } : s.dir === 'asc' ? { i, dir: 'desc' } : null))
   const printCols = (result?.columns || []).map((c, i) => ({ key: c.key, label: c.caption, value: (r) => fmtCell(r[i]), num: result.rows.some((r) => typeof r[i] === 'number') }))
-  const printRows = result?.rows || []
-  const printTotals = result && Object.keys(result.totals || {}).length ? Object.fromEntries(result.columns.map((c, i) => [c.key, i === 0 ? 'Grand Total' : result.totals[c.key] != null ? fmtCell(result.totals[c.key]) : ''])) : undefined
+  const printRows = visibleRows
+  const printTotals = result && Object.keys(visibleTotals).length ? Object.fromEntries(result.columns.map((c, i) => [c.key, i === 0 ? 'Grand Total' : visibleTotals[c.key] != null ? fmtCell(visibleTotals[c.key]) : ''])) : undefined
 
   const listFilters = (def?.filters || []).filter((f) => f.data_type !== 'DATE')
   const dateFilters = (def?.filters || []).filter((f) => f.data_type === 'DATE')
@@ -228,9 +250,6 @@ export default function CustomReportsPanel() {
       <Group justify="space-between" wrap="wrap">
         <Group gap="sm">
           <Button color="kumkum" leftSection={<Play size={16} />} loading={running} disabled={!crid} onClick={view}>View Report</Button>
-          <ReportPrintButtons title={result?.title || current?.name || 'Report'} period={result?.period_text} filters={result?.filter_text} columns={printCols} rows={printRows} totals={printTotals} hotkey disabled={!result} />
-          <Button variant="light" color="kumkum" leftSection={<FileSpreadsheet size={16} />} disabled={!result?.rows?.length} onClick={toExcel}>Excel</Button>
-          <Button variant="light" color="kumkum" leftSection={<Mail size={16} />} disabled={!crid} onClick={() => setEmailOpen(true)}>Email</Button>
         </Group>
         <Group gap="sm">
           <Tooltip label="The report designer is part of the legacy desktop program" withArrow><span><Button variant="default" leftSection={<Palette size={16} />} disabled>Design</Button></span></Tooltip>
@@ -240,48 +259,77 @@ export default function CustomReportsPanel() {
         </Group>
       </Group>
 
-      {result && (
-        <Card withBorder p={0} style={{ overflow: 'hidden' }}>
-          <Group justify="space-between" p="sm" wrap="nowrap" onClick={toggleRows} style={{ cursor: 'pointer' }} title={rowsOpen ? 'Hide the rows' : 'Show the rows'}>
+      {result && resultOpen && (
+        <Modal
+          opened
+          onClose={() => setResultOpen(false)}
+          size="95%"
+          radius="lg"
+          title={
             <div>
-              <Text fw={700}>{result.title}</Text>
-              <Text size="xs" c="dimmed">{[result.period_text, result.filter_text].filter(Boolean).join('  ')}</Text>
+              <Text fw={700} size="lg" style={{ fontFamily: 'Marcellus, Georgia, serif' }}>{result.title}</Text>
+              <Text size="xs" c="dimmed">{[result.period_text, result.filter_text].filter(Boolean).join('  ')} · {result.count} record(s)</Text>
             </div>
-            <Group gap="xs" wrap="nowrap">
-              <Text size="sm" c="dimmed">{result.count} record(s)</Text>
-              <ActionIcon variant="subtle" color="kumkum" aria-label={rowsOpen ? 'Hide the rows' : 'Show the rows'} aria-expanded={rowsOpen}>
-                {rowsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </ActionIcon>
+          }
+        >
+          <Stack gap="sm">
+            <Group gap="sm" wrap="wrap">
+              <ReportPrintButtons title={result.title || current?.name || 'Report'} period={result.period_text} filters={result.filter_text} columns={printCols} rows={printRows} totals={printTotals} hotkey />
+              <Button variant="light" color="kumkum" leftSection={<FileSpreadsheet size={16} />} disabled={!visibleRows.length} onClick={toExcel}>Excel</Button>
+              <Button variant="light" color="kumkum" leftSection={<Mail size={16} />} onClick={() => setEmailOpen(true)}>Email</Button>
+              <Button variant="default" leftSection={<X size={16} />} onClick={() => setResultOpen(false)}>Close</Button>
+              <TextInput ml="auto" w={240} leftSection={<Search size={16} />} placeholder="Search in the list" aria-label="Search in the list" value={quick} onChange={(e) => setQuick(e.currentTarget.value)} />
             </Group>
-          </Group>
-          <Collapse in={rowsOpen}>
-          {result.rows.length === 0 ? (
-            <EmptyState icon={ListFilter} title="No records" hint="No records match these filters." />
-          ) : (
-            <Table.ScrollContainer minWidth={640} mah={560} type="native">
-              <Table striped highlightOnHover stickyHeader>
-                <Table.Thead>
-                  <Table.Tr>{result.columns.map((c) => <Table.Th key={c.key}>{c.caption}</Table.Th>)}</Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {result.rows.map((r, i) => (
-                    <Table.Tr key={i}>{r.map((v, j) => <Table.Td key={j} ta={typeof v === 'number' ? 'right' : undefined} className={typeof v === 'number' ? 'vt-num' : undefined}>{fmtCell(v)}</Table.Td>)}</Table.Tr>
-                  ))}
-                </Table.Tbody>
-                {Object.keys(result.totals).length > 0 && (
-                  <Table.Tfoot>
+            {(filtered || sort) && (
+              <Group gap="xs">
+                <Text size="xs" c="dimmed">Showing {visibleRows.length} of {result.rows.length} record(s){sort ? ` · sorted by ${result.columns[sort.i].caption} (${sort.dir === 'asc' ? 'A-Z' : 'Z-A'})` : ''}. Print, Excel and Email follow this list.</Text>
+                <Button size="compact-xs" variant="subtle" color="kumkum" onClick={() => { setSort(null); setColFilter({}); setQuick('') }}>Reset</Button>
+              </Group>
+            )}
+            {result.rows.length === 0 ? (
+              <EmptyState icon={ListFilter} title="No records" hint="No records match these filters." />
+            ) : (
+              <Table.ScrollContainer minWidth={640} mah="65vh" type="native">
+                <Table striped highlightOnHover stickyHeader>
+                  <Table.Thead>
                     <Table.Tr>
                       {result.columns.map((c, i) => (
-                        <Table.Th key={c.key} ta={result.totals[c.key] != null ? 'right' : undefined} className="vt-num">{i === 0 ? 'Grand Total' : result.totals[c.key] != null ? fmtCell(result.totals[c.key]) : ''}</Table.Th>
+                        <Table.Th key={c.key} aria-sort={sort?.i === i ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                          <UnstyledButton onClick={() => cycleSort(i)} title="Click to sort" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, font: 'inherit', color: 'inherit', textTransform: 'inherit', letterSpacing: 'inherit' }}>
+                            {c.caption}
+                            {sort?.i === i ? (sort.dir === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />) : <ChevronsUpDown size={14} opacity={0.4} />}
+                          </UnstyledButton>
+                        </Table.Th>
                       ))}
                     </Table.Tr>
-                  </Table.Tfoot>
-                )}
-              </Table>
-            </Table.ScrollContainer>
-          )}
-          </Collapse>
-        </Card>
+                    <Table.Tr>
+                      {result.columns.map((c, i) => (
+                        <Table.Th key={c.key} py={4}>
+                          <TextInput size="xs" placeholder="Filter" aria-label={`Filter ${c.caption}`} value={colFilter[i] || ''} onChange={(e) => { const v = e.currentTarget.value; setColFilter((f) => ({ ...f, [i]: v })) }} />
+                        </Table.Th>
+                      ))}
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {visibleRows.length === 0 && <Table.Tr><Table.Td colSpan={result.columns.length}><Text size="sm" c="dimmed" ta="center">No record matches the filters.</Text></Table.Td></Table.Tr>}
+                    {visibleRows.map((r, i) => (
+                      <Table.Tr key={i}>{r.map((v, j) => <Table.Td key={j} ta={typeof v === 'number' ? 'right' : undefined} className={typeof v === 'number' ? 'vt-num' : undefined}>{fmtCell(v)}</Table.Td>)}</Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                  {Object.keys(visibleTotals).length > 0 && (
+                    <Table.Tfoot>
+                      <Table.Tr>
+                        {result.columns.map((c, i) => (
+                          <Table.Th key={c.key} ta={visibleTotals[c.key] != null ? 'right' : undefined} className="vt-num">{i === 0 ? 'Grand Total' : visibleTotals[c.key] != null ? fmtCell(visibleTotals[c.key]) : ''}</Table.Th>
+                        ))}
+                      </Table.Tr>
+                    </Table.Tfoot>
+                  )}
+                </Table>
+              </Table.ScrollContainer>
+            )}
+          </Stack>
+        </Modal>
       )}
 
       {pickFor && (
@@ -296,7 +344,7 @@ export default function CustomReportsPanel() {
           }}
         />
       )}
-      {emailOpen && <EmailDialog crid={crid} title={current?.name} body={body} onClose={() => setEmailOpen(false)} />}
+      {emailOpen && <EmailDialog crid={crid} title={current?.name} body={bodyWithView} onClose={() => setEmailOpen(false)} />}
       {rightsOpen && <RightsDialog reports={reports} onClose={() => setRightsOpen(false)} />}
     </Stack>
   )
@@ -350,7 +398,7 @@ function EmailDialog({ crid, title, body, onClose }) {
         <TextInput label="CC" value={f.cc} onChange={(e) => setF({ ...f, cc: e.currentTarget.value })} />
         <TextInput label="Subject" value={f.subject} onChange={(e) => setF({ ...f, subject: e.currentTarget.value })} />
         <Textarea label="Message" autosize minRows={3} value={f.message} onChange={(e) => setF({ ...f, message: e.currentTarget.value })} />
-        <Text size="xs" c="dimmed">The report, with the current filters, is attached as an Excel file.</Text>
+        <Text size="xs" c="dimmed">The report, as shown in the list (current filters, search and sort), is attached as an Excel file.</Text>
         <Group justify="flex-end">
           <Button color="kumkum" leftSection={<Mail size={16} />} loading={sending} onClick={send}>Send</Button>
           <Button variant="default" onClick={onClose}>Close</Button>

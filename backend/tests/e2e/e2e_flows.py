@@ -9,6 +9,7 @@ It never clicks Save / Delete / Cancel. It signs in by minting an ADMIN token
 tested separately with a wrong password.
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -19,17 +20,15 @@ from sqlalchemy import text  # noqa: E402
 
 from app.core.db import get_engine  # noqa: E402
 from app.core.fy import get_active_fy  # noqa: E402
-from app.core.security import create_token  # noqa: E402
 
 BASE = "http://localhost:5173"
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e-shots")
 OUT.mkdir(parents=True, exist_ok=True)
 
 with get_engine().connect() as c:
-    uid = c.execute(text("SELECT UserID FROM MstUser WHERE UserCode='ADMIN'")).scalar()
     fy = get_active_fy(c)
-ACCESS = create_token(subject=str(uid), extra={"type": "access", "fy": fy.id})
-REFRESH = create_token(subject=str(uid), extra={"type": "refresh"}, days=1)
+ADMIN_PASSWORD = os.environ["E2E_ADMIN_PASSWORD"]  # sessions live in the running backend, so the script signs in for real
+API = os.environ.get("E2E_API", "http://localhost:8010/api/v1")
 
 SCREENS = [
     ("dashboard", "/"), ("seva-entry", "/sevas"), ("donation", "/donations"),
@@ -95,9 +94,9 @@ with sync_playwright() as p:
 
     # ---------- B. authenticated: every main screen ----------
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.request.post(f"{API}/auth/login", data={"username": "ADMIN", "password": ADMIN_PASSWORD}).ok or sys.exit("e2e login failed")
     ctx.add_init_script(
-        f"localStorage.setItem('vtemple_access_token','{ACCESS}');"
-        f"localStorage.setItem('vtemple_refresh_token','{REFRESH}');"
+        "localStorage.setItem('vtemple_signed_in','1');"
         f"localStorage.setItem('vtemple_fy_id','{fy.id}');"
     )
     for name, path in SCREENS:

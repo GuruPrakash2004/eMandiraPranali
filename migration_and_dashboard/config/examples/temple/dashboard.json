@@ -1,0 +1,117 @@
+{
+  "title": "Seva Analytics",
+  "subtitle": "Sevas, festival calendar, donations and halls",
+  "cacheMinutes": 10,
+  "currency": "₹",
+  "numberStyle": "indian",
+
+  "filters": [
+    { "id": "month", "label": "Month", "type": "month", "columns": { "seva": "SEVADate", "seva_dates": "PDate", "seva_cancelled": "SEVADate", "donations": "DONRECDate", "halls": "HBDate" }, "default": "latest" },
+    { "id": "fy", "label": "Financial year", "columns": { "seva": "FY", "donations": "FY", "halls": "FY" } },
+    { "id": "sannidhi", "label": "Sannidhi", "columns": { "seva": "SANNIDHI", "seva_dates": "SANNIDHI", "seva_cancelled": "SANNIDHI" } },
+    { "id": "seva", "label": "Seva", "columns": { "seva": "SEVA", "seva_dates": "SEVA", "seva_cancelled": "SEVA" } },
+    { "id": "mode", "label": "Payment mode", "columns": { "seva": "PAYMENT", "donations": "PAYMNTMODE", "halls": "PAYMNTMODE" } }
+  ],
+
+  "wheel": { "title": "Sevas by sannidhi", "note": "Each wedge is a sannidhi. Choose one to filter the whole dashboard.", "tab": "seva", "groupBy": "SANNIDHI", "measure": "count", "views": ["overview"] },
+
+  "views": [
+    {
+      "key": "overview", "name": "Seva overview",
+      "cards": [
+        { "label": "Sevas booked", "tab": "seva", "measure": "count", "note": "this month", "trend": "Sevas booked by month" },
+        { "label": "Seva income", "tab": "seva", "measure": { "sum": "TotalAmt" }, "format": "money", "note": "this month", "trend": "Seva income by month" },
+        { "label": "Devotees", "tab": "seva", "measure": { "distinct": "DEVOTEE_KEY" }, "note": "different people" },
+        { "label": "Average offering", "tab": "seva", "measure": { "avg": "TotalAmt" }, "format": "money" },
+        { "label": "Cancelled sevas", "tab": "seva_cancelled", "measure": "count", "note": "this month" }
+      ],
+      "charts": [
+        { "title": "Income by seva", "kind": "bars", "tab": "seva", "groupBy": "SEVA", "measure": { "sum": "TotalAmt" }, "format": "money" },
+        { "title": "How devotees paid", "kind": "share", "tab": "seva", "groupBy": "PAYMENT", "measure": "count", "unit": "sevas" },
+        { "title": "Income by sannidhi", "kind": "columns", "tab": "seva", "groupBy": "SANNIDHI", "measure": { "sum": "TotalAmt" }, "format": "money" },
+        { "title": "Sevas by weekday", "kind": "heat", "tab": "seva", "groupBy": "SEVA", "across": "WEEKDAY", "measure": "count", "unit": "weekdays" },
+        { "title": "Seva income by month, and the next 3 months", "heading": "Where income is heading", "kind": "line", "tab": "seva", "measure": { "sum": "TotalAmt" }, "format": "money", "forecast": 3, "wide": true }
+      ]
+    },
+    {
+      "key": "calendar", "name": "Festival & calendar",
+      "charts": [
+        { "title": "Coming seva days", "heading": "Next on the calendar", "kind": "table", "tab": "seva_dates", "fields": ["PDate", "WEEKDAY", "SEVA", "SANNIDHI", "KNAME", "DAYS_AHEAD"], "sort": "UPCOMING_RANK", "top": 30, "wide": true, "where": [{ "column": "UPCOMING_RANK", "op": ">", "value": 0 }] },
+        { "title": "Seva days by weekday", "heading": "Busy days", "kind": "bars", "tab": "seva_dates", "groupBy": "WEEKDAY", "measure": "count" },
+        { "title": "Sevas booked by month", "heading": "Busy days", "kind": "line", "tab": "seva", "measure": "count", "forecast": 3 },
+        { "title": "Nakshatra", "heading": "Who books", "kind": "share", "tab": "seva", "groupBy": "NAKSHATRA", "measure": "count", "unit": "sevas" },
+        { "title": "Rashi", "heading": "Who books", "kind": "share", "tab": "seva", "groupBy": "RASHI", "measure": "count", "unit": "sevas" },
+        { "title": "Gothra", "heading": "Who books", "kind": "bars", "tab": "seva", "groupBy": "GOTHRA", "measure": "count", "top": 8 }
+      ]
+    },
+    {
+      "key": "money", "name": "Donations & halls",
+      "cards": [
+        { "label": "Donations", "tab": "donations", "measure": { "sum": "TOTAMT" }, "format": "money", "note": "this month", "trend": "Donations by month" },
+        { "label": "Donation receipts", "tab": "donations", "measure": "count" },
+        { "label": "Hall bookings", "tab": "halls", "measure": "count", "note": "this month", "trend": "Hall bookings by month" },
+        { "label": "Hall balance due", "tab": "halls", "measure": { "sum": "BALAMT" }, "format": "money" }
+      ],
+      "charts": [
+        { "title": "Donations by month", "heading": "Donations", "kind": "line", "tab": "donations", "measure": { "sum": "TOTAMT" }, "format": "money", "forecast": 3 },
+        { "title": "How donors paid", "heading": "Donations", "kind": "share", "tab": "donations", "groupBy": "PAYMNTMODE", "measure": "count", "unit": "receipts" },
+        { "title": "Hall bookings by month", "heading": "Halls", "kind": "stacked", "tab": "halls", "series": "HALL", "measure": "count" },
+        { "title": "Balance still to collect", "heading": "Halls", "kind": "bands", "tab": "halls", "column": "BALAMT", "bins": [0, 5000, 10000, 25000, 50000, 100000], "format": "money" },
+        { "title": "Halls with a balance due", "heading": "Halls", "kind": "table", "tab": "halls", "fields": ["PrintHBNO", "HBDate", "HALL", "CONPRS", "TOTAMT", "ADV", "BALAMT"], "sort": "BALAMT", "top": 20, "formats": { "TOTAMT": "money", "ADV": "money", "BALAMT": "money" }, "where": [{ "column": "BALAMT", "op": ">", "value": 0 }] }
+      ]
+    },
+    {
+      "key": "people", "name": "Devotees & data quality",
+      "charts": [
+        { "title": "How complete the seva records are", "heading": "Record quality", "kind": "quality", "tab": "seva", "fields": ["GOTHRA", "NAKSHATRA", "RASHI", "MOBNUM", "NAMEINKAN"] },
+        { "title": "Recent sevas", "heading": "Records", "kind": "table", "tab": "seva", "fields": ["PrintSEVANO", "SEVADate", "KNAME", "SEVA", "SANNIDHI", "PAYMENT", "TotalAmt"], "sort": "TotalAmt", "top": 25, "wide": true, "formats": { "TotalAmt": "money" } }
+      ]
+    },
+    {
+      "key": "insights", "name": "Management insights",
+      "charts": [
+        { "title": "Revenue growth", "heading": "How the temple is doing", "kind": "insights", "tab": "seva", "show": ["growth"] },
+        { "title": "Seva income and the next 3 months", "heading": "How the temple is doing", "kind": "line", "tab": "seva", "measure": { "sum": "TotalAmt" }, "format": "money", "forecast": 3, "wide": true },
+        { "title": "What to do next", "heading": "Recommendations learned from past bookings", "kind": "insights", "tab": "seva", "show": ["promote", "pairs", "staffing", "renewals"] }
+      ]
+    }
+  ],
+
+  "insights": {
+    "tab": "seva", "date": "SEVADate", "item": "SEVA", "group": "SANNIDHI", "amount": "TotalAmt",
+    "person": "DEVOTEE_KEY", "name": "KNAME", "phone": "MOBNUM",
+    "calendarTab": "seva_dates", "calendarDate": "PDate", "minSupport": 5, "fyStartMonth": 4
+  },
+
+  "top": [
+    {
+      "kind": "Top 3 Sevas of the Month", "tab": "seva", "subject": "SEVA", "subjectKind": "item", "rankBy": "count",
+      "department": "SANNIDHI", "limit": 3, "minPeople": 3, "views": ["overview", "insights"]
+    },
+    {
+      "kind": "Devotee of the Month", "tab": "seva", "subject": "DEVOTEE_KEY", "name": "KNAME", "limit": 3, "minPeople": 5, "views": ["people"],
+      "points": [{ "label": "Sevas booked", "weight": 100, "where": [{ "column": "TotalAmt", "op": ">", "value": 0 }], "reason": "Booked {good} sevas this month" }]
+    }
+  ],
+
+  "access": {
+    "minGroup": 3,
+    "subjects": { "seva": "DEVOTEE_KEY", "seva_dates": "DEVOTEE_KEY", "donations": "DONOR", "halls": "CONPRS" },
+    "dimensions": {
+      "seva": ["SANNIDHI", "SEVA", "PAYMENT", "FY"],
+      "seva_dates": ["SANNIDHI", "SEVA"],
+      "donations": ["PAYMNTMODE", "FY"],
+      "halls": ["HALL", "PAYMNTMODE", "FY"]
+    },
+    "levels": { "ADMIN": { "*": "named" } },
+    "defaultLevel": "totals",
+    "columns": {
+      "seva": { "MOBNUM": { "default": "mask" }, "MOBNO": { "default": "mask" } },
+      "donations": { "CONTACTNO": { "default": "mask" }, "PANNO": { "default": "mask" } },
+      "halls": { "CONTACTNO": { "default": "mask" }, "MOBNO": { "default": "mask" }, "PAN": { "default": "mask" } }
+    },
+    "confidential": { "roles": [], "seconds": 120 },
+    "approvers": ["ADMIN"],
+    "requests": true
+  }
+}

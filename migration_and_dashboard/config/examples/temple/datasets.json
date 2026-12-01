@@ -1,0 +1,120 @@
+[
+  {
+    "tab": "seva",
+    "key": [
+      "SEVAID"
+    ],
+    "sql": "SELECT {columns:dbo.TrnHdrSEVA:h}, v.SVANAME AS SEVA, s.SANNIDHINAME AS SANNIDHI, g.GOTHRANAME AS GOTHRA, n.NAKSHATRANAME AS NAKSHATRA, n2.NAKSHATRANAME AS NAKSHATRA2, r.RASHINAME AS RASHI, DATENAME(weekday, h.SEVADate) AS WEEKDAY, COALESCE(NULLIF(LTRIM(RTRIM(h.MOBNUM)), ''), NULLIF(LTRIM(RTRIM(h.MOBNO)), ''), UPPER(LTRIM(RTRIM(h.KNAME)))) AS DEVOTEE_KEY, v.SVACODE AS SEVA_CODE, v.AMT AS SEVA_STD_RATE, COUNT_BIG(*) OVER (PARTITION BY COALESCE(NULLIF(LTRIM(RTRIM(h.MOBNUM)), ''), NULLIF(LTRIM(RTRIM(h.MOBNO)), ''), UPPER(LTRIM(RTRIM(h.KNAME))))) AS DEVOTEE_SEVAS, MIN(h.SEVADate) OVER (PARTITION BY COALESCE(NULLIF(LTRIM(RTRIM(h.MOBNUM)), ''), NULLIF(LTRIM(RTRIM(h.MOBNO)), ''), UPPER(LTRIM(RTRIM(h.KNAME))))) AS DEVOTEE_FIRST_SEVA, fy.FY FROM dbo.TrnHdrSEVA h LEFT JOIN dbo.MstSVA v ON v.SVAID = h.SVAID LEFT JOIN dbo.MstSANNIDHI s ON s.SANNIDHIID = h.SANNIDHIID LEFT JOIN dbo.MstGOTHRA g ON g.GOTHRAID = h.GOTHRAID LEFT JOIN dbo.MstNAKSHATRA n ON n.NAKSHATRAID = h.NAKSHATRAID LEFT JOIN dbo.MstNAKSHATRA n2 ON n2.NAKSHATRAID = h.SECNAKSHATRAID LEFT JOIN dbo.MstRASHI r ON r.RASHIID = h.RASHIID OUTER APPLY (SELECT TOP 1 'FY ' + CAST(YEAR(f.yrFdate) AS varchar(4)) + '-' + RIGHT(CAST(YEAR(f.yrTdate) AS varchar(4)), 2) AS FY FROM dbo.MstCompFinYear f WHERE h.SEVADate BETWEEN f.yrFdate AND f.yrTdate ORDER BY f.yrFdate) fy WHERE h.Cancelled = 'N'",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrSEVA WHERE Cancelled = 'N'",
+    "asText": [
+      "MOBNUM",
+      "MOBNO",
+      "PrintSEVANO",
+      "SEVANO",
+      "REFNO",
+      "CHQNO"
+    ],
+    "rules": [
+      {
+        "name": "seva has a seva master",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrSEVA h WHERE h.Cancelled = 'N' AND NOT EXISTS (SELECT 1 FROM dbo.MstSVA v WHERE v.SVAID = h.SVAID)"
+      },
+      {
+        "name": "seva date falls in a financial year",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrSEVA h WHERE h.Cancelled = 'N' AND NOT EXISTS (SELECT 1 FROM dbo.MstCompFinYear f WHERE h.SEVADate BETWEEN f.yrFdate AND f.yrTdate)"
+      },
+      {
+        "name": "no negative seva amount",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrSEVA WHERE Cancelled = 'N' AND TotalAmt < 0"
+      }
+    ],
+    "notes": [
+      {
+        "name": "sevas with no mobile number",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrSEVA WHERE Cancelled = 'N' AND LTRIM(RTRIM(ISNULL(MOBNUM, ''))) = '' AND LTRIM(RTRIM(ISNULL(MOBNO, ''))) = ''"
+      }
+    ]
+  },
+  {
+    "tab": "seva_dates",
+    "key": [
+      "SevaID",
+      "PDate"
+    ],
+    "sql": "SELECT d.SevaID, d.PDate, d.PRemarks, h.PrintSEVANO, h.KNAME, v.SVANAME AS SEVA, s.SANNIDHINAME AS SANNIDHI, h.NoOfdays, h.SevaRate, DATENAME(weekday, d.PDate) AS WEEKDAY, DATEDIFF(day, CAST(GETDATE() AS date), d.PDate) AS DAYS_AHEAD, CASE WHEN d.PDate >= CAST(GETDATE() AS date) THEN 100000 - DATEDIFF(day, CAST(GETDATE() AS date), d.PDate) ELSE 0 END AS UPCOMING_RANK, COALESCE(NULLIF(LTRIM(RTRIM(h.MOBNUM)), ''), NULLIF(LTRIM(RTRIM(h.MOBNO)), ''), UPPER(LTRIM(RTRIM(h.KNAME)))) AS DEVOTEE_KEY FROM dbo.TrnDtlSevaDates d JOIN dbo.TrnHdrSEVA h ON h.SEVAID = d.SevaID AND h.Cancelled = 'N' LEFT JOIN dbo.MstSVA v ON v.SVAID = h.SVAID LEFT JOIN dbo.MstSANNIDHI s ON s.SANNIDHIID = h.SANNIDHIID",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnDtlSevaDates d JOIN dbo.TrnHdrSEVA h ON h.SEVAID = d.SevaID AND h.Cancelled = 'N'",
+    "asText": [
+      "PrintSEVANO"
+    ],
+    "rules": [
+      {
+        "name": "seva day belongs to a seva",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnDtlSevaDates d WHERE NOT EXISTS (SELECT 1 FROM dbo.TrnHdrSEVA h WHERE h.SEVAID = d.SevaID)"
+      },
+      {
+        "name": "no seva day listed twice",
+        "sql": "SELECT COUNT_BIG(*) FROM (SELECT SevaID, PDate FROM dbo.TrnDtlSevaDates GROUP BY SevaID, PDate HAVING COUNT_BIG(*) > 1) x"
+      }
+    ],
+    "notes": []
+  },
+  {
+    "tab": "seva_cancelled",
+    "key": [
+      "SEVAID"
+    ],
+    "sql": "SELECT h.SEVAID, h.PrintSEVANO, h.SEVADate, h.TotalAmt, v.SVANAME AS SEVA, s.SANNIDHINAME AS SANNIDHI FROM dbo.TrnHdrSEVA h LEFT JOIN dbo.MstSVA v ON v.SVAID = h.SVAID LEFT JOIN dbo.MstSANNIDHI s ON s.SANNIDHIID = h.SANNIDHIID WHERE h.Cancelled = 'Y'",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrSEVA WHERE Cancelled = 'Y'",
+    "asText": [
+      "PrintSEVANO"
+    ],
+    "rules": [],
+    "notes": []
+  },
+  {
+    "tab": "donations",
+    "key": [
+      "DONRECID"
+    ],
+    "sql": "SELECT {columns:dbo.TrnHdrDONREC:d}, fy.FY FROM dbo.TrnHdrDONREC d OUTER APPLY (SELECT TOP 1 'FY ' + CAST(YEAR(f.yrFdate) AS varchar(4)) + '-' + RIGHT(CAST(YEAR(f.yrTdate) AS varchar(4)), 2) AS FY FROM dbo.MstCompFinYear f WHERE d.DONRECDate BETWEEN f.yrFdate AND f.yrTdate ORDER BY f.yrFdate) fy WHERE d.Cancelled = 'N'",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrDONREC WHERE Cancelled = 'N'",
+    "asText": [
+      "CONTACTNO",
+      "PrintDONRECNO",
+      "DONRECNO",
+      "CHEQUENO",
+      "REFNO",
+      "PANNO"
+    ],
+    "rules": [
+      {
+        "name": "no negative donation amount",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrDONREC WHERE Cancelled = 'N' AND TOTAMT < 0"
+      }
+    ],
+    "notes": []
+  },
+  {
+    "tab": "halls",
+    "key": [
+      "HBID"
+    ],
+    "sql": "SELECT {columns:dbo.TrnHdrHB:h}, hl.HALLNAME AS HALL, fy.FY FROM dbo.TrnHdrHB h LEFT JOIN dbo.MstHALL hl ON hl.HALLID = h.HALLID OUTER APPLY (SELECT TOP 1 'FY ' + CAST(YEAR(f.yrFdate) AS varchar(4)) + '-' + RIGHT(CAST(YEAR(f.yrTdate) AS varchar(4)), 2) AS FY FROM dbo.MstCompFinYear f WHERE h.HBDate BETWEEN f.yrFdate AND f.yrTdate ORDER BY f.yrFdate) fy WHERE h.Cancelled = 'N'",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrHB WHERE Cancelled = 'N'",
+    "asText": [
+      "CONTACTNO",
+      "MOBNO",
+      "PrintHBNO",
+      "HBNO",
+      "REFNO",
+      "PAN"
+    ],
+    "rules": [
+      {
+        "name": "balance is not negative",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrHB WHERE Cancelled = 'N' AND BALAMT < 0"
+      }
+    ],
+    "notes": []
+  }
+]

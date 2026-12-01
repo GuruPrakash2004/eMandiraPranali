@@ -26,6 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.core import audit
+from app.core.capabilities import has_table
 from app.core.fy import FinancialYear, assert_date_in_fy
 from app.legacy.tables import insert_row, table, update_row, pad_blanks
 from app.meta import doc_rules, edit_rules, numbering
@@ -89,6 +90,21 @@ def check_availability(conn: Connection, *, hall_id: int, start_date: date, end_
 def availability_calendar(conn: Connection, *, hall_id: int, from_date: date, months: int = 6, to_date: date | None = None) -> list[dict]:
     """Returns one row per booked (non-cancelled) day in the window, for the calendar UI."""
     to_date = to_date or (from_date + timedelta(days=months * 31))
+    if not has_table("TrnST"):  # a temple database without the per-day stay table: the booking's own start / end dates give the days
+        bookings = conn.execute(
+            text(
+                "SELECT h.HBID, h.PrintHBNO, h.NMEOFFUNC, h.HBSTARTDT, h.HBENDDT FROM TrnHdrHB h "
+                "WHERE h.HALLID = :hall AND h.Cancelled = 'N' AND h.HBSTARTDT <= :fe AND h.HBENDDT >= :fs ORDER BY h.HBSTARTDT"
+            ),
+            {"hall": hall_id, "fs": from_date, "fe": to_date},
+        ).mappings().all()
+        days: list[dict] = []
+        for b in bookings:
+            d, last = max(b["HBSTARTDT"].date(), from_date), min(b["HBENDDT"].date(), to_date)
+            while d <= last:
+                days.append({"STAYDATE": datetime.combine(d, datetime.min.time()), "HBID": b["HBID"], "PrintHBNO": b["PrintHBNO"], "NMEOFFUNC": b["NMEOFFUNC"]})
+                d += timedelta(days=1)
+        return sorted(days, key=lambda r: r["STAYDATE"])
     rows = conn.execute(
         text(
             """
@@ -165,6 +181,8 @@ def _prepare(conn: Connection, data: HallBookingInput, fy: FinancialYear, *, exc
 
 def _stay_rows(conn: Connection, hb_id: int, p: _Prepared) -> None:
     """TrnST: one row per booked day (legacy SaveDoc deletes and re-inserts them on every save)."""
+    if not has_table("TrnST"):
+        return
     conn.execute(text("DELETE FROM TrnST WHERE HBID = :id"), {"id": hb_id})
     for i in range(p.nod):
         insert_row(conn, "TrnST", {"HALLID": p.hall_id, "HBID": hb_id, "STAYDATE": p.start + timedelta(days=i)})
@@ -257,7 +275,8 @@ def delete(conn: Connection, *, hb_id: int, user_code: str) -> None:
     edit_rules.assert_editable(conn, DOC_ID, doc_date=row["HBDate"], authorised=row["Authorised"])
     if conn.execute(text("SELECT TOP 1 1 FROM TrnHdrRCPTVCH WHERE HBID = :id"), {"id": hb_id}).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Already exist in Linked document. Deletion not possible.")
-    conn.execute(text("DELETE FROM TrnST WHERE HBID = :id"), {"id": hb_id})
+    if has_table("TrnST"):
+        conn.execute(text("DELETE FROM TrnST WHERE HBID = :id"), {"id": hb_id})
     conn.execute(text("DELETE FROM TrnHdrHB WHERE HBID = :id"), {"id": hb_id})
     audit.record(conn, entity="Hall Booking", entity_id=hb_id, action="D", user_code=user_code, details=row["HBNO"])
 

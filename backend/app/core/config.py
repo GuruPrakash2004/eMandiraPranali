@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Folder of the built frontend that the backend serves at "/" (blank = ../frontend/dist next to the backend).
     frontend_dist: str = ""
     frontend_origins: str = "http://localhost:5173"
+    # Seva Analytics sidecar (migration_and_dashboard/): where it listens, and the secret shared with its secrets/link-secret
+    analytics_url: str = "http://127.0.0.1:8765"
+    md_link_secret: str = ""
 
     # Database. db_engine picks BOTH the dialect and which schema is in play:
     #   pymssql / pyodbc -> legacy SQL Server, UNCHANGED schema (CLAUDE.md rule 1)
@@ -58,10 +61,7 @@ class Settings(BaseSettings):
         return self.db_engine == "mysql"
 
     # Auth
-    jwt_secret: str = "change-me"
-    jwt_algorithm: str = "HS256"
-    jwt_access_minutes: int = 30
-    jwt_refresh_days: int = 7
+    session_minutes: int = 480  # idle timeout of a login session (sliding)
     legacy_crypto_key: str = "svt$$12@#"
 
     # Paths

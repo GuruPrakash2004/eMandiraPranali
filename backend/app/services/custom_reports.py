@@ -19,6 +19,7 @@ from __future__ import annotations
 import io
 import re
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import text
@@ -206,17 +207,65 @@ def run_report(conn: Connection, *, crid: int, date_filters: list[dict] | None =
     }
 
 
-def export_xls(result: dict) -> bytes:
-    from app.utils.xls import build_xls
+def _shown(v) -> str:
+    """A cell as the popup shows it (frontend fmtCell): numbers Indian-grouped with up to 2 decimals, dates DD-MMM-YYYY."""
+    if v is None:
+        return ""
+    if isinstance(v, (datetime, date)):
+        return v.strftime("%d-%b-%Y")
+    if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool):
+        txt = f"{abs(float(v)):.2f}".rstrip("0").rstrip(".")
+        whole, _, frac = txt.partition(".")
+        if len(whole) > 3:
+            head, tail = whole[:-3], whole[-3:]
+            head = re.sub(r"(?<=\d)(?=(\d{2})+$)", ",", head)
+            whole = f"{head},{tail}"
+        return ("-" if float(v) < 0 else "") + whole + (f".{frac}" if frac else "")
+    return str(v)
 
-    rows: list[list] = [[result["title"]]]
-    if result["period_text"] or result["filter_text"]:
-        rows.append([f"{result['period_text']} {result['filter_text']}".strip()])
-    rows.append([c["caption"] for c in result["columns"]])
-    rows.extend(list(r) for r in result["rows"])
+
+def _natural(v):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", str(v))]
+
+
+def apply_view(result: dict, view: dict | None) -> dict:
+    """The popup's on-screen list (quick search, per-column filters, one sort column): the same rows in the same order,
+    with the Grand Total recomputed for them, so Excel / Email carry exactly what the user is looking at."""
+    if not view:
+        return result
+    rows = result["rows"]
+    quick = str(view.get("quick") or "").strip().lower()
+    cfs = [(int(i), str(t).strip().lower()) for i, t in (view.get("filters") or {}).items() if str(t).strip()]
+    if quick:
+        rows = [r for r in rows if any(quick in _shown(v).lower() for v in r)]
+    for i, t in cfs:
+        rows = [r for r in rows if i < len(r) and t in _shown(r[i]).lower()]
+    sort = view.get("sort") or None
+    if sort and 0 <= int(sort.get("i", -1)) < len(result["columns"]):
+        i, rev = int(sort["i"]), sort.get("dir") == "desc"
+        have = [r for r in rows if r[i] is not None]
+        miss = [r for r in rows if r[i] is None]  # blanks stay last either way
+        num = all(isinstance(r[i], (int, float, Decimal)) and not isinstance(r[i], bool) for r in have)
+        have.sort(key=(lambda r: float(r[i])) if num else (lambda r: _natural(_shown(r[i]) if isinstance(r[i], (date, datetime)) else r[i])), reverse=rev)
+        rows = have + miss
+    if len(rows) == len(result["rows"]):
+        return {**result, "rows": rows}
+    totals = {c["key"]: float(sum(float(r[n] or 0) for r in rows if isinstance(r[n], (int, float, Decimal)))) for n, c in enumerate(result["columns"]) if c["key"] in result["totals"]}
+    return {**result, "rows": rows, "totals": totals, "count": len(rows)}
+
+
+def export_xls(result: dict, company: str = "") -> bytes:
+    """Standard export sheet: company name band, "Listing of <report>" band (with the period), header row, banded rows, Grand Total."""
+    from app.utils.xls import build_listing_xls
+
+    title = (result["title"] or "Report").strip()
+    period = re.sub(r"^Report for the period:\s*", "", result.get("period_text") or "").strip()
+    if period:
+        title += f" ({period})"
+    rows = [list(r) for r in result["rows"]]
     if result["totals"]:
         rows.append(["Grand Total" if i == 0 else result["totals"].get(c["key"]) for i, c in enumerate(result["columns"])])
-    return build_xls(result["title"] or "Report", rows)
+    return build_listing_xls(result["title"] or "Report", company, title, [c["caption"] for c in result["columns"]], rows)
 
 
 # ---------------------------------------------------------------- Assign Rights (UtlReportsCRRights)

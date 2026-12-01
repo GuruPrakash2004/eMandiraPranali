@@ -23,13 +23,18 @@ def test_login_missing_fields_is_422(client):
     assert client.post(f"{P}/auth/login", json={}).status_code == 422
 
 
-def test_refresh_with_garbage_token_is_401(client, db_ready):
-    assert client.post(f"{P}/auth/refresh", params={"refresh_token": "nope"}).status_code == 401
+def test_refresh_endpoint_is_gone(client):
+    assert client.post(f"{P}/auth/refresh", params={"refresh_token": "x"}).status_code in (404, 405)
 
 
-def test_refresh_rejects_an_access_token(client, admin_headers):
-    tok = admin_headers["Authorization"].split()[1]
-    assert client.post(f"{P}/auth/refresh", params={"refresh_token": tok}).status_code == 401
+def test_logout_ends_the_session(client, admin_headers):
+    from app.core.security import SESSION_COOKIE, create_session
+
+    uid = int(admin_headers["Cookie"] and client.get(f"{P}/auth/me", headers=admin_headers).json()["user_id"])
+    own = {"Cookie": f"{SESSION_COOKIE}={create_session(uid, None)}"}  # own session: the shared admin one stays alive
+    assert client.get(f"{P}/auth/me", headers=own).status_code == 200
+    assert client.post(f"{P}/auth/logout", headers=own).status_code == 200
+    assert client.get(f"{P}/auth/me", headers=own).status_code == 401
 
 
 def test_financial_years_public_list(client, db_ready):

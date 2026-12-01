@@ -1,6 +1,7 @@
 """
 Split payment for Seva Entry and Donation Receipt: one bill paid in parts by different modes (2000 = 1200 CASH + 800 UPI).
 
+* A part is a mode, an amount and a remark: its cash / bank ledger is resolved here (`resolve_account`), never chosen in the UI.
 * The parts live in the NEW table `WebSplitPayment` (tools/create_split_payment.sql); no existing table or column changes.
 * The bill header keeps one real mode so the legacy EXE and the original .rpt receipts keep working: the main part (the
   largest amount; the first on a tie) supplies Payment / Cash-or-Bank account / Voucher type / Reference no (and the cheque
@@ -111,6 +112,26 @@ def accounts(conn: Connection, doc_type: str, q: str = "", top: int = 100) -> li
     return [{"value": int(r[0]), "label": str(r[1]).strip()} for r in rows]
 
 
+def resolve_account(conn: Connection, doc_type: str, mode: str, income_led_id: int = 0) -> int:
+    """
+    The cash / bank ledger a part is posted to when the screen does not ask for one (this temple has no bank accounts; a part is
+    only a record of how the bill was paid). First hit wins: the ledger the temple's own bills already use for that mode, the
+    ledger it uses for Cash, then the first active ledger of a Cash / Bank group. Never the income ledger itself.
+    """
+    d = defaults(conn, doc_type)
+    mode_up = (mode or "").strip().upper()
+    for key, hit in list(d.items()):
+        if key.upper() == mode_up and hit and int(hit["led_id"]) != int(income_led_id):
+            return int(hit["led_id"])
+    for key, hit in list(d.items()):
+        if key.upper() == "CASH" and hit and int(hit["led_id"]) != int(income_led_id):
+            return int(hit["led_id"])
+    for a in accounts(conn, doc_type, "", top=50):
+        if int(a["value"]) != int(income_led_id):
+            return int(a["value"])
+    raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No Cash or Bank ledger is set up for this payment. Ask the administrator to add one.")
+
+
 def vch_type_for(conn: Connection, doc_type: str, mode: str) -> str:
     """The Voucher type (Cash / Bank / Card) the temple uses for that mode, from its own bills; a sensible default otherwise."""
     cfg = _cfg(doc_type)
@@ -134,7 +155,9 @@ def validate(conn: Connection, doc_type: str, parts: list[SplitPart], total: flo
     for i, p in enumerate(parts, start=1):
         if round(float(p.amount), 2) <= 0:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Split part {i}: Please Enter Amount Greater than 0")
-        if not p.led_id or conn.execute(text("SELECT 1 FROM MstLed WHERE LEDID = :i AND ISNULL(InActive, 'N') <> 'Y'"), {"i": p.led_id}).first() is None:
+        if not p.led_id:  # the screen no longer asks for an account: it is resolved here
+            p.led_id = resolve_account(conn, doc_type, p.mode, income_led_id)
+        if conn.execute(text("SELECT 1 FROM MstLed WHERE LEDID = :i AND ISNULL(InActive, 'N') <> 'Y'"), {"i": p.led_id}).first() is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Split part {i}: choose an active Cash or Bank Account")
         if int(p.led_id) == int(income_led_id):
             raise HTTPException(
@@ -183,6 +206,8 @@ def apply_main(conn: Connection, doc_type: str, parts: list[SplitPart], fields: 
     cfg = _cfg(doc_type)
     main = main_part(parts)
     mode = _canonical_mode(conn, doc_type, main.mode)
+    if not main.led_id:  # the screen sends no account: resolve it now, the header needs one (validate() resolves the other parts)
+        main.led_id = resolve_account(conn, doc_type, mode, int(fields.get("LEDGER") or 0))
     fields[cfg["mode"]] = mode
     fields["LEDID"] = main.led_id
     if cfg["vch"]:

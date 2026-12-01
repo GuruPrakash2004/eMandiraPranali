@@ -1,0 +1,63 @@
+{
+  "title": "Analytical Dashboard",
+  "subtitle": "",
+  "cacheMinutes": 10,
+  "currency": "₹",
+  "numberStyle": "indian",
+
+  "filters": [
+    { "id": "month", "label": "Month", "type": "month", "columns": { "orders": "order_date" }, "default": "" },
+    { "id": "region", "label": "Region", "column": "region" },
+    { "id": "status", "label": "Status", "columns": { "orders": "status" } }
+  ],
+
+  "wheel": { "title": "Customers by region", "note": "Each wedge is a region.", "tab": "customers", "groupBy": "region", "measure": "count", "views": ["overview"] },
+
+  "views": [
+    {
+      "key": "overview", "name": "Overview",
+      "cards": [
+        { "label": "Customers", "tab": "customers", "measure": "count", "note": "in the sheet" },
+        { "label": "Orders", "tab": "orders", "measure": "count", "trend": "Orders by month" },
+        { "label": "Order value", "tab": "orders", "measure": { "sum": "amount" }, "format": "money", "trend": "Order value by month" },
+        { "label": "Average order", "tab": "orders", "measure": { "avg": "amount" }, "format": "money" }
+      ],
+      "charts": [
+        { "title": "Order value by region", "kind": "bars", "tab": "orders", "groupBy": "region", "measure": { "sum": "amount" }, "format": "money" },
+        { "title": "Orders by status", "kind": "share", "tab": "orders", "groupBy": "status", "measure": "count", "unit": "orders" },
+        { "title": "Orders by region and status", "kind": "heat", "tab": "orders", "groupBy": "region", "across": "status", "measure": "count", "unit": "statuses" }
+      ]
+    },
+    {
+      "key": "sales", "name": "Sales",
+      "charts": [
+        { "title": "Order value by month", "heading": "Trends", "kind": "line", "tab": "orders", "measure": { "sum": "amount" }, "format": "money" },
+        { "title": "Orders by month and status", "heading": "Trends", "kind": "stacked", "tab": "orders", "series": "status", "measure": "count" },
+        { "title": "Orders by size", "heading": "Spread", "kind": "bands", "tab": "orders", "column": "amount", "bins": [0, 500, 1000, 2000, 5000], "format": "money" },
+        { "title": "Biggest orders", "heading": "Records", "kind": "table", "tab": "orders", "fields": ["id", "order_date", "region", "status", "amount"], "sort": "amount", "top": 20, "formats": { "amount": "money" }, "roles": ["ADMIN", "SUPERADMIN"] }
+      ]
+    },
+    {
+      "key": "quality", "name": "Record quality",
+      "charts": [
+        { "title": "How complete customer records are", "kind": "quality", "tab": "customers", "fields": ["name", "region"] },
+        { "title": "Customers", "kind": "table", "tab": "customers", "fields": ["id", "name", "phone", "region"], "top": 25 }
+      ]
+    }
+  ],
+
+  "access": {
+    "minGroup": 3,
+    "subjects": { "orders": "customer_id", "customers": "id" },
+    "dimensions": { "orders": ["region"], "customers": ["region"] },
+    "levels": {
+      "MANAGER": { "*": "named" },
+      "STAFF": { "*": "totals" }
+    },
+    "defaultLevel": "totals",
+    "columns": { "customers": { "name": { "default": "mask", "MANAGER": "allow" } } },
+    "confidential": { "roles": ["MANAGER"], "seconds": 120 },
+    "approvers": ["MANAGER"],
+    "requests": true
+  }
+}

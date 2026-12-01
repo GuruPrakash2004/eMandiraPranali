@@ -1,0 +1,185 @@
+/* Theme variables, palettes and fonts copied from softpay2030 (css/Style.css :root, css/Theme.css :root, light
+   theme, colour palettes and fonts), so the module looks the same. The page's <html> carries data-theme (light|dark),
+   data-palette (cyan|sapphire|emerald|indigo|amber|temple) and data-font (jakarta|inter|outfit|roboto). */
+
+:root {
+    --bg-body: #0d121f;
+    --side-bg: #111827;
+    --card-bg: rgba(30, 41, 59, 0.45);
+    --accent-blue: var(--accent-primary); /* was a static #00a2ff, frozen regardless of
+        theme/palette - aliasing to --accent-primary (Theme.css) makes the ~40 rules across
+        this file that use --accent-blue follow light/dark mode and the color-palette
+        switcher automatically instead of staying stuck on the dark-mode default blue. */
+    --accent-white: #fff;
+    --accent-amber: #f59e0b;
+    --accent-emerald: #10b981;
+    --text-main: #f8fafc;
+    --text-dim: #dfdfdf;
+    --header-h: 80px;
+    --sidebar-w: 85px;
+    --footer-h: 45px;
+    --bread-h: 50px;
+}
+
+:root {
+    --accent-primary: #00a2ff;
+    --accent-hover: #0284c7;
+    --accent-gradient: linear-gradient(135deg, #00a2ff 0%, #0284c7 100%);
+    --accent-focus-ring: rgba(0, 162, 255, 0.25);
+    --sidebar-bg: #111827;
+    /* Canonical table-row hover background, used by every .softpay-grid/report table
+       instead of each page hardcoding its own value (was #f0f9ff/#e0f2fe/rgba(56,189,248,
+       0.05)/rgba(56,189,248,0.03) scattered across pages before this was consolidated).
+       Dark-mode default matches the original unconditional Style.css value (#1c2229). */
+    --row-hover-bg: #1c2229;
+}
+
+/* Light Theme Base Variables */
+[data-theme="light"] {
+    --bg-body: #f8fafc;
+    --side-bg: #ffffff;
+    --card-bg: #ffffff;
+    --accent-primary: #0284c7;
+    --accent-hover: #0369a1;
+    --accent-gradient: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    --accent-focus-ring: rgba(2, 132, 199, 0.2);
+    --accent-emerald: #047857;
+    --accent-rose: #be123c;
+    --text-main: #0f172a;
+    --text-secondary: #1e293b;
+    --text-muted: #334155;
+    --border-color: #cbd5e1;
+    --border-input: #94a3b8;
+    --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
+    --card-shadow-hover: 0 12px 28px -4px rgba(2, 132, 199, 0.15), 0 4px 10px -2px rgba(2, 132, 199, 0.08);
+    /* Style.css defines --text-dim (#dfdfdf) and --accent-white (#fff) for the dark theme
+       and never redefines them for light mode, which leaves any element relying on them
+       (e.g. .fin-label, .preview-pane, #globalSearchTableBody td, .mini-table, .day-label-nexus)
+       as near-white text on light backgrounds. Override both here to stay readable. */
+    --text-dim: #334155;
+    --accent-white: #0f172a;
+    /* Canonical light-mode row hover - see :root above for why this variable exists. */
+    --row-hover-bg: #e0f2fe;
+}
+
+/* --- DYNAMIC COLOR PALETTES --- */
+[data-palette="cyan"] {
+    --accent-primary: #0284c7;
+    --accent-hover: #0369a1;
+    --accent-gradient: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    --accent-focus-ring: rgba(2, 132, 199, 0.22);
+}
+[data-theme="dark"][data-palette="cyan"],
+[data-theme="dark"]:not([data-palette]) {
+    --accent-primary: #00a2ff;
+    --accent-hover: #38bdf8;
+    --accent-gradient: linear-gradient(135deg, #00a2ff 0%, #0284c7 100%);
+    --accent-focus-ring: rgba(0, 162, 255, 0.25);
+}
+
+[data-palette="sapphire"] {
+    --accent-primary: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-gradient: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+    --accent-focus-ring: rgba(29, 78, 216, 0.22);
+}
+[data-theme="dark"][data-palette="sapphire"] {
+    --accent-primary: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-gradient: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    --accent-focus-ring: rgba(59, 130, 246, 0.25);
+}
+
+[data-palette="emerald"] {
+    --accent-primary: #047857;
+    --accent-hover: #065f46;
+    --accent-gradient: linear-gradient(135deg, #047857 0%, #059669 100%);
+    --accent-focus-ring: rgba(4, 120, 87, 0.22);
+}
+[data-theme="dark"][data-palette="emerald"] {
+    --accent-primary: #10b981;
+    --accent-hover: #34d399;
+    --accent-gradient: linear-gradient(135deg, #059669 0%, #10b981 100%);
+    --accent-focus-ring: rgba(16, 185, 129, 0.25);
+}
+
+[data-palette="indigo"] {
+    --accent-primary: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    --accent-focus-ring: rgba(79, 70, 229, 0.22);
+}
+[data-theme="dark"][data-palette="indigo"] {
+    --accent-primary: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    --accent-focus-ring: rgba(129, 140, 248, 0.25);
+}
+
+[data-palette="amber"] {
+    --accent-primary: #b45309;
+    --accent-hover: #92400e;
+    --accent-gradient: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+    --accent-focus-ring: rgba(180, 83, 9, 0.22);
+}
+[data-theme="dark"][data-palette="amber"] {
+    --accent-primary: #f59e0b;
+    --accent-hover: #fbbf24;
+    --accent-gradient: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+    --accent-focus-ring: rgba(245, 158, 11, 0.25);
+}
+
+
+/* e-Mandira Pranali logo palette: deep maroon + temple gold. Dark = the same hues lifted, on maroon-brown surfaces (never neutral black). */
+[data-palette="temple"] {
+    --accent-primary: #7a1f1f;
+    --accent-hover: #5a1414;
+    --accent-gradient: linear-gradient(135deg, #7a1f1f 0%, #5a1414 100%);
+    --accent-focus-ring: rgba(199, 154, 61, 0.35);
+}
+[data-theme="dark"][data-palette="temple"] {
+    --accent-primary: #c79a3d;
+    --accent-hover: #f4e1a6;
+    --accent-gradient: linear-gradient(135deg, #7a1f1f 0%, #c79a3d 100%);
+    --accent-focus-ring: rgba(244, 225, 166, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   2. DYNAMIC FONTS (SAFELY APPLIED WITHOUT OVERRIDING ICONS)
+   -------------------------------------------------------------------------- */
+[data-font="jakarta"] body,
+[data-font="jakarta"] p, [data-font="jakarta"] span:not([class*="fa-"]), [data-font="jakarta"] a:not([class*="fa-"]),
+[data-font="jakarta"] label, [data-font="jakarta"] input, [data-font="jakarta"] select, [data-font="jakarta"] textarea,
+[data-font="jakarta"] h1, [data-font="jakarta"] h2, [data-font="jakarta"] h3, [data-font="jakarta"] h4, [data-font="jakarta"] h5, [data-font="jakarta"] h6,
+[data-font="jakarta"] td, [data-font="jakarta"] th, [data-font="jakarta"] button:not([class*="fa-"]) {
+    font-family: 'Plus Jakarta Sans', -apple-system, sans-serif !important;
+}
+
+[data-font="inter"] body,
+[data-font="inter"] p, [data-font="inter"] span:not([class*="fa-"]), [data-font="inter"] a:not([class*="fa-"]),
+[data-font="inter"] label, [data-font="inter"] input, [data-font="inter"] select, [data-font="inter"] textarea,
+[data-font="inter"] h1, [data-font="inter"] h2, [data-font="inter"] h3, [data-font="inter"] h4, [data-font="inter"] h5, [data-font="inter"] h6,
+[data-font="inter"] td, [data-font="inter"] th, [data-font="inter"] button:not([class*="fa-"]) {
+    font-family: 'Inter', sans-serif !important;
+}
+
+[data-font="outfit"] body,
+[data-font="outfit"] p, [data-font="outfit"] span:not([class*="fa-"]), [data-font="outfit"] a:not([class*="fa-"]),
+[data-font="outfit"] label, [data-font="outfit"] input, [data-font="outfit"] select, [data-font="outfit"] textarea,
+[data-font="outfit"] h1, [data-font="outfit"] h2, [data-font="outfit"] h3, [data-font="outfit"] h4, [data-font="outfit"] h5, [data-font="outfit"] h6,
+[data-font="outfit"] td, [data-font="outfit"] th, [data-font="outfit"] button:not([class*="fa-"]) {
+    font-family: 'Outfit', sans-serif !important;
+}
+
+[data-font="roboto"] body,
+[data-font="roboto"] p, [data-font="roboto"] span:not([class*="fa-"]), [data-font="roboto"] a:not([class*="fa-"]),
+[data-font="roboto"] label, [data-font="roboto"] input, [data-font="roboto"] select, [data-font="roboto"] textarea,
+[data-font="roboto"] h1, [data-font="roboto"] h2, [data-font="roboto"] h3, [data-font="roboto"] h4, [data-font="roboto"] h5, [data-font="roboto"] h6,
+[data-font="roboto"] td, [data-font="roboto"] th, [data-font="roboto"] button:not([class*="fa-"]) {
+    font-family: 'Roboto', sans-serif !important;
+}
+
+/* page base (the host's master page does this in softpay) */
+html, body { margin:0; min-height:100%; }
+body { background:var(--bg-body); color:var(--text-main); font-family:'Plus Jakarta Sans', -apple-system, sans-serif; -webkit-font-smoothing:antialiased; }
+*, *::before, *::after { box-sizing:border-box; }

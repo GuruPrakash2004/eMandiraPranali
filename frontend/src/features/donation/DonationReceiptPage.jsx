@@ -84,7 +84,7 @@ export default function DonationReceiptPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, lines.length, viewId, idle])
 
-  const headErrors = docFieldErrors(fields.filter((f) => f.FldSection !== 'Detail'), values, COMPUTED_CODES)
+  const headErrors = docFieldErrors(fields.filter((f) => f.FldSection !== 'Detail'), values, splitOn ? [...COMPUTED_CODES, ...SPLIT_PAY_CODES] : COMPUTED_CODES)
   const lineErrors = detailErrors(fields, lines, values)
   const firstError =
     splitError(splitOn, splitParts, total, refModes) ||
@@ -415,7 +415,7 @@ export default function DonationReceiptPage() {
                 total={total}
                 readOnly={readOnly}
                 refModes={refModes}
-                onMain={(m) => setValues((cur) => ({ ...cur, PAYMNTMODE: m.mode, LEDID: m.led_id, REFNO: m.ref_no || '', ...(String(m.mode).toUpperCase() === 'CHEQUE' ? { CHEQUENO: m.ref_no || '', CHEQUEDATE: m.chq_date || '', BANKNAME: m.bank_name || '' } : {}) }))}
+                onMain={(m) => setValues((cur) => ({ ...cur, PAYMNTMODE: m.mode, REFNO: m.ref_no || '', ...(String(m.mode).toUpperCase() === 'CHEQUE' ? { CHEQUENO: m.ref_no || '', CHEQUEDATE: m.chq_date || '' } : {}) }))}
               />
             </SectionCard>
           </Stack>

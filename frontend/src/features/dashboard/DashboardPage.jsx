@@ -1,5 +1,5 @@
 import { Badge, Button, Card, Grid, Group, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core'
-import { CalendarCheck, Gift, Hand, IndianRupee, Landmark, Plus, Banknote, Receipt } from 'lucide-react'
+import { BarChart3, CalendarCheck, Gift, Hand, IndianRupee, Landmark, Plus, Banknote, Receipt } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { Link } from 'react-router-dom'
@@ -19,6 +19,7 @@ const QUICK_ACTIONS = [
   { label: 'New Donation', hint: 'Record a donation receipt', to: '/donations', icon: Gift },
   { label: 'Hall Booking', hint: 'Reserve a hall or kalyana mantapa', to: '/halls', icon: Landmark },
   { label: 'Reports', hint: 'Collection and subsidiary reports', to: '/reports', icon: Banknote },
+  { label: 'Seva Analytics', hint: 'Popular sevas, income and trends', to: '/analytics-hub', icon: BarChart3 },
 ]
 
 function greeting() {

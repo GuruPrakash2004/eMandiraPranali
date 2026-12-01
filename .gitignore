@@ -4,3 +4,24 @@
 /claude.zip
 /SQL_EXE
 /_package
+.svn/
+
+# run output and logs (never source)
+/api.out
+/api.err
+/fe.out
+/*.log
+*.pyc
+__pycache__/
+.pytest_cache/
+node_modules/
+
+# deployment builds
+/_package/
+/deployment/_package/
+
+# legacy app and large reference material kept in other_source_data/ (the folder itself is tracked, these are not)
+/other_source_data/SQL_EXE/
+/other_source_data/*.dll
+/other_source_data/*.exe
+/other_source_data/*.zip

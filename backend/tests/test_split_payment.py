@@ -193,3 +193,23 @@ def test_donation_split_posts_one_dr_line_per_part(donation_ctx):
         assert len(rows) == 3 and float(rows[0][2]) == 1000.0 and sorted(float(x[1]) for x in rows[1:]) == [400.0, 600.0]
     dn.delete(conn, donrec_id=r["donrec_id"], user_code="ADMIN")
     assert conn.execute(text("SELECT COUNT(*) FROM WebSplitPayment WHERE DocType='DONREC' AND DocID=:i"), {"i": r["donrec_id"]}).scalar() == 0
+
+
+def test_resolve_account_gives_an_active_cash_or_bank_ledger_and_never_the_income_ledger():
+    with get_engine().connect() as conn:
+        if not sp.available():
+            pytest.skip("WebSplitPayment does not exist in this database")
+        for mode in sp.designer_modes(conn, "SEVA"):
+            led = sp.resolve_account(conn, "SEVA", mode)
+            assert conn.execute(text("SELECT 1 FROM MstLed WHERE LEDID = :i AND ISNULL(InActive,'N') <> 'Y'"), {"i": led}).first()
+            assert sp.resolve_account(conn, "SEVA", mode, income_led_id=led) != led
+
+
+def test_parts_without_an_account_are_saved_on_the_resolved_ledger(seva_ctx):
+    conn, fy, fields, d = seva_ctx
+    total, parts = _parts(conn, fy, fields, d)
+    bare = [sp.SplitPart(p.mode, p.amount, 0, ref_no=p.ref_no) for p in parts]  # what the screen sends now: mode + amount + remark
+    r = sv.create(conn, data=_data(fields, fy, bare), fy=fy, user_code="ADMIN")
+    got = sv.get(conn, r["seva_id"])
+    assert all(p["led_id"] for p in got["split_payments"])
+    assert [p["led_id"] for p in got["split_payments"]] == [sp.resolve_account(conn, "SEVA", p.mode, int(fields["LEDGER"])) for p in parts]

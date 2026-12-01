@@ -8,11 +8,13 @@ import * as settingsApi from '../../api/endpoints/settings'
 import { useAuth } from '../../hooks/useAuth'
 import { useConfirm } from '../../components/ui/ConfirmProvider'
 import AlertifyCard from './AlertifyCard'
+import AnalyticsSettingsDialog from './AnalyticsSettingsDialog'
 import WelcomeVideoCard from './WelcomeVideoCard'
+import UserManualCard from './UserManualCard'
 import { DeleteLinkageDialog, DocPrefixDialog, FieldCaptionsDialog, FilterSettingsDialog, FormUserwiseDialog, LoginSettingsDialog, MasterSettingsDialog, PostDocListDialog, SearchFieldsDialog, StockSettingsDialog, TransactionSettingsDialog } from './OtherSettingsDialogs'
 
 // Other Settings that open as a dialog right here (same as the legacy ShowDialog); the rest go to their web screen
-const DIALOGS = { 'Field Captions': FieldCaptionsDialog, 'Delete Linkage Updation': DeleteLinkageDialog, 'View Search Display Fields': SearchFieldsDialog, 'Login Settings': LoginSettingsDialog, 'Doc Prefix Settings': DocPrefixDialog, 'Transaction Settings': TransactionSettingsDialog, 'Master Settings': MasterSettingsDialog, 'Filter Settings': FilterSettingsDialog, 'Form Userwise Settings': FormUserwiseDialog, 'Stock Settings': StockSettingsDialog, 'Post Doc List': PostDocListDialog }
+const DIALOGS = { 'Analytical Dashboard Settings': AnalyticsSettingsDialog, 'Field Captions': FieldCaptionsDialog, 'Delete Linkage Updation': DeleteLinkageDialog, 'View Search Display Fields': SearchFieldsDialog, 'Login Settings': LoginSettingsDialog, 'Doc Prefix Settings': DocPrefixDialog, 'Transaction Settings': TransactionSettingsDialog, 'Master Settings': MasterSettingsDialog, 'Filter Settings': FilterSettingsDialog, 'Form Userwise Settings': FormUserwiseDialog, 'Stock Settings': StockSettingsDialog, 'Post Doc List': PostDocListDialog }
 
 // "Other Settings..." of the legacy screen -> the web screen that does the same job (null = not in the web app).
 const OTHER = [
@@ -31,6 +33,7 @@ const OTHER = [
   ['Stock Settings', 'dialog'],
   ['Master Settings', 'dialog'],
   ['Filter Settings', 'dialog'],
+  ['Analytical Dashboard Settings', 'dialog'], // ADMIN only: the Seva Analytics service's own settings, in a frame
 ]
 
 const gkey = (g) => (g || '').trim().toUpperCase()
@@ -154,7 +157,7 @@ export default function GlobalSettingsTab() {
             <Button variant="default" leftSection={<Settings2 size={16} />} rightSection={<ChevronUp size={14} />}>Other Settings...</Button>
           </Menu.Target>
           <Menu.Dropdown mah={360} style={{ overflowY: 'auto' }}>
-            {OTHER.filter(([n]) => isAdmin || n !== 'Login Settings').map(([name, to]) => (
+            {OTHER.filter(([n]) => isAdmin || (n !== 'Login Settings' && n !== 'Analytical Dashboard Settings')).map(([name, to]) => (
               <Menu.Item key={name} disabled={!to} onClick={() => (to === 'dialog' ? setDialog(name) : to && navigate(to))} title={to ? undefined : 'Only changes the colours of the Windows application, so there is nothing to set in the web app'}>{name}</Menu.Item>
             ))}
           </Menu.Dropdown>
@@ -176,6 +179,7 @@ export default function GlobalSettingsTab() {
       {adding && <AddDialog groups={groups.map(([, l]) => l).filter(Boolean)} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); qc.invalidateQueries({ queryKey: ['settings'] }) }} />}
       {dialog && DIALOGS[dialog] && (() => { const D = DIALOGS[dialog]; return <D onClose={() => setDialog(null)} /> })()}
       <WelcomeVideoCard />
+      <UserManualCard />
       {isAdmin && <AlertifyCard />}
     </Stack>
   )

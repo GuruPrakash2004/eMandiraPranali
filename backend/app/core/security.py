@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import datetime as dt
+import secrets
+import threading
+import time
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.db import get_conn
 from app.meta import menu as meta_menu
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
+SESSION_COOKIE = "vt_session"
 
 
 @dataclass
@@ -25,38 +25,70 @@ class CurrentUser:
     fin_year_id: int | None
 
 
-def create_token(*, subject: str, extra: dict, minutes: int | None = None, days: int | None = None) -> str:
-    settings = get_settings()
-    now = dt.datetime.now(dt.timezone.utc)
-    if days is not None:
-        expire = now + dt.timedelta(days=days)
-    else:
-        expire = now + dt.timedelta(minutes=minutes or settings.jwt_access_minutes)
-    payload = {"sub": subject, "exp": expire, "iat": now, **extra}
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+# Server-side sessions: random id -> {user_id, fy, expires}. Held in memory (no DB table may be created for this),
+# so a backend restart signs everyone out and the app must run as a single worker process.
+_sessions: dict[str, dict] = {}
+_lock = threading.Lock()
 
 
-def decode_token(token: str) -> dict:
-    settings = get_settings()
-    try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-    except JWTError as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc
+def _ttl() -> float:
+    return get_settings().session_minutes * 60.0
 
 
-def get_current_user(
-    token: str | None = Depends(oauth2_scheme),
-    conn: Connection = Depends(get_conn),
-) -> CurrentUser:
-    if not token:
+def create_session(user_id: int, fy_id: int | None) -> str:
+    sid = secrets.token_urlsafe(32)
+    now = time.monotonic()
+    with _lock:
+        for k in [k for k, v in _sessions.items() if v["expires"] <= now]:  # sweep expired
+            del _sessions[k]
+        _sessions[sid] = {"user_id": user_id, "fy": fy_id, "expires": now + _ttl()}
+    return sid
+
+
+def destroy_session(sid: str | None) -> None:
+    if sid:
+        with _lock:
+            _sessions.pop(sid, None)
+
+
+def set_session_fy(sid: str | None, fy_id: int) -> None:
+    with _lock:
+        if sid and sid in _sessions:
+            _sessions[sid]["fy"] = fy_id
+
+
+def _lookup(sid: str | None) -> dict | None:
+    """Return the live session (sliding expiry: each request extends it), or None."""
+    if not sid:
+        return None
+    now = time.monotonic()
+    with _lock:
+        sess = _sessions.get(sid)
+        if sess is None or sess["expires"] <= now:
+            _sessions.pop(sid, None)
+            return None
+        sess["expires"] = now + _ttl()
+        return dict(sess)
+
+
+def set_session_cookie(response: Response, request: Request, sid: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE, sid, httponly=True, samesite="lax", path="/",
+        secure=request.url.scheme == "https",  # plain-http LAN installs must still work
+    )
+
+
+def clear_session_cookie(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+def get_current_user(request: Request, conn: Connection = Depends(get_conn)) -> CurrentUser:
+    sess = _lookup(request.cookies.get(SESSION_COOKIE))
+    if sess is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    payload = decode_token(token)
-    if payload.get("type") != "access":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong token type")
-    user_id = int(payload["sub"])
     row = conn.execute(
         text("SELECT UserID, UserCode, RoleID, Inactive FROM MstUser WHERE UserID = :id"),
-        {"id": user_id},
+        {"id": sess["user_id"]},
     ).mappings().first()
     if row is None or (row["Inactive"] or "N").strip().upper() == "Y":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found or inactive")
@@ -64,7 +96,7 @@ def get_current_user(
         user_id=row["UserID"],
         user_code=row["UserCode"],
         role_id=row["RoleID"] or 0,
-        fin_year_id=payload.get("fy"),
+        fin_year_id=sess["fy"],
     )
 
 

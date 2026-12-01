@@ -35,9 +35,10 @@ export default function DocNoDate({ docId, prefix, type, fetchNo, queryExtra = '
   const strong = { background: 'linear-gradient(160deg, var(--vt-g1) 0%, var(--vt-g3) 100%)', color: '#F4E1A6', border: '1px solid rgba(244,225,166,0.35)', fontWeight: 800, letterSpacing: 0.4, fontSize: 'var(--mantine-font-size-md)', height: 36, paddingInline: 14, borderRadius: 10, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }
   const box = { input: { textAlign: 'center', fontWeight: 600 } }
   return (
-    <Group gap="md" align="center" wrap="nowrap" data-no-autofocus style={{ whiteSpace: 'nowrap' }}>
+    // wraps: on a phone the date goes under the bill number instead of making the page wider than the screen
+    <Group gap="xs md" align="center" wrap="wrap" data-no-autofocus>
       {viewNo || nextNo ? (
-        <Group gap={8} wrap="nowrap" align="center" aria-label="Bill number">
+        <Group gap={8} wrap="wrap" align="center" aria-label="Bill number">
           <span style={caption}>{label}</span>
           {!viewNo && nextNo && (
             <>

@@ -1,0 +1,36 @@
+[
+  {
+    "tab": "customers",
+    "key": [
+      "id"
+    ],
+    "sql": "SELECT {columns:customers:c}, r.name AS region FROM customers c LEFT JOIN regions r ON r.id = c.region_id",
+    "expectRows": "SELECT COUNT(*) FROM customers",
+    "secret": [
+      "phone"
+    ],
+    "rules": [
+      {
+        "name": "customer has a name",
+        "sql": "SELECT COUNT(*) FROM customers WHERE name IS NULL OR name = ''"
+      }
+    ],
+    "notes": []
+  },
+  {
+    "tab": "orders",
+    "key": [
+      "id"
+    ],
+    "sql": "SELECT o.id, o.customer_id, o.order_date, o.status, o.amount, r.name AS region FROM orders o JOIN customers c ON c.id = o.customer_id LEFT JOIN regions r ON r.id = c.region_id WHERE o.cancelled = 0",
+    "expectRows": "SELECT COUNT(*) FROM orders WHERE cancelled = 0",
+    "secret": [],
+    "rules": [
+      {
+        "name": "no negative order amount",
+        "sql": "SELECT COUNT(*) FROM orders WHERE amount < 0"
+      }
+    ],
+    "notes": []
+  }
+]

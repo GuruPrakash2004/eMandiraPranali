@@ -12,7 +12,7 @@ from app.core.gzip_mw import SelectiveGZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import NoSuchTableError, ProgrammingError
 
-from app.api.v1 import alertify, split_payments, ask_data, acc_reports, admin_tools, party_reports, attendance, legacy_masters, doc_actions, mail_settings, master_extras, other_settings, audit, auth, bulk_update, company, db_settings, display, donations, expense, hall_booking_entry, gen_vouchers, halls, header_detail_docs, header_docs, inventory, masters, meta, panchanga, print as print_router, print_options, reports, roles, settings as settings_router, sevas, exports, trading_reports, users, utilities, vouchers, welcome
+from app.api.v1 import alertify, analytics, analytics_proxy, split_payments, ask_data, acc_reports, admin_tools, party_reports, attendance, legacy_masters, doc_actions, mail_settings, master_extras, other_settings, audit, auth, bulk_update, company, db_settings, display, donations, expense, hall_booking_entry, gen_vouchers, halls, header_detail_docs, header_docs, inventory, masters, meta, panchanga, print as print_router, print_options, reports, roles, settings as settings_router, sevas, exports, trading_reports, user_manual, users, utilities, vouchers, welcome
 from app.core.config import get_settings
 from app.core.db import DatabaseUnavailable, get_engine, healthcheck, with_transaction
 from app.core.audit import ensure_schema
@@ -127,6 +127,7 @@ app.include_router(print_router.router, prefix=settings.api_prefix)
 app.include_router(print_options.router, prefix=settings.api_prefix)
 app.include_router(roles.router, prefix=settings.api_prefix)
 app.include_router(users.router, prefix=settings.api_prefix)
+app.include_router(user_manual.router, prefix=settings.api_prefix)
 app.include_router(reports.router, prefix=settings.api_prefix)
 app.include_router(settings_router.router, prefix=settings.api_prefix)
 app.include_router(other_settings.router, prefix=settings.api_prefix)
@@ -142,6 +143,8 @@ app.include_router(split_payments.router, prefix=settings.api_prefix)
 app.include_router(alertify.router, prefix=settings.api_prefix)
 app.include_router(utilities.router, prefix=settings.api_prefix)
 app.include_router(exports.router, prefix=settings.api_prefix)
+app.include_router(analytics.router, prefix=settings.api_prefix)
+app.include_router(analytics_proxy.router)  # /analytics/* -> the sidecar, same origin (must come before the SPA catch-all below)
 
 
 @app.get("/health")
