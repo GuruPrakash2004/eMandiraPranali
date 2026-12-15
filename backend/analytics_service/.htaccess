@@ -1,2 +1,0 @@
-# When this folder sits inside an Apache site: nothing in it is served directly (config, keys, code).
-Require all denied
