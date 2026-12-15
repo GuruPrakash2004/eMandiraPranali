@@ -1,6 +1,5 @@
 # e-Mandira Pranali (temple) worked example. Copy to config/settings.toml, then fill in the blanks.
-# The database login comes from MD_DATABASE_URL at start-up (a READ-ONLY login), not from this file.
-# The link secret (secrets/link-secret) must be the same text as MD_LINK_SECRET in backend/.env.
+# The database login is the main app's own (Database Settings), not this file.
 
 [app]
 name = "e-Mandira Pranali"

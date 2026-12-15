@@ -1,10 +1,10 @@
 import base64
 import os
 
-from app.cipher import SensitiveCipher
-from app.engine import SheetTable, TransferEngine
+from app.analytics.cipher import SensitiveCipher
+from app.analytics.engine import SheetTable, TransferEngine
 
-from tests.fakes import FakeStore
+from tests.analytics.fakes import FakeStore
 
 
 def table(n=10, start=1):

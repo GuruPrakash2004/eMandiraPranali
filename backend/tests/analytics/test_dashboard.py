@@ -1,16 +1,18 @@
 """The dashboard: config checks, every chart kind, filters, drill-down, roles, the cache, and that figures come from the
 sheet (and never show encrypted cells). Uses the same SQLite source + in-memory sheet as test_app."""
 import json
+from pathlib import Path
 
 import pytest
 
-from app import dashboard_config, sheetdata
-from app.dashboard import fmt, month_label, singular
-from app.dashboard_config import DashboardConfig, DashboardConfigError
+from app.analytics import dashboard_config, sheetdata
+from app.analytics.dashboard import fmt, month_label, singular
+from app.analytics.dashboard_config import DashboardConfig, DashboardConfigError
 
-from tests.test_app import HDR, env, sign_in, wait  # noqa: F401 - env is a fixture
+from tests.analytics.test_app import HDR, env, sign_in, wait  # noqa: F401 - env is a fixture
 
-EXAMPLE = json.loads(open("config/dashboard.example.json", encoding="utf-8").read())
+CFG = str(Path(__file__).resolve().parents[2] / "app" / "analytics" / "config")
+EXAMPLE = json.loads(open(CFG + "/dashboard.example.json", encoding="utf-8").read())
 
 
 @pytest.fixture()
@@ -19,13 +21,13 @@ def dash(env):  # noqa: F811
     s.dashboard_file.write_text(json.dumps(EXAMPLE), encoding="utf-8")
     sheetdata._cache.clear()
     sign_in(client)
-    assert client.post("/analytics/api/transfer/start", headers=HDR, json={}).json()["Ok"]
+    assert client.post("/api/v1/analytics/transfer/start", json={}).json()["Ok"]
     assert wait(client)["Ok"]
     return s, client, sheet
 
 
 def screen(client, view="", refresh=False, **filters):
-    r = client.post("/analytics/api/dashboard/screen", headers=HDR, json={"query": {"View": view, "Filters": filters}, "refresh": refresh})
+    r = client.post("/api/v1/analytics/dashboard/screen", json={"view": view, "filters": filters, "refresh": refresh})
     assert r.status_code == 200
     return r.json()
 
@@ -40,8 +42,8 @@ def orders(sheet):
 
 def test_example_configs_are_valid():
     dashboard_config.parse(EXAMPLE)
-    soft = json.loads(open("config/examples/softpay/dashboard.json", encoding="utf-8").read())
-    secrets = {d["tab"]: d["secret"] for d in json.loads(open("config/examples/softpay/datasets.json", encoding="utf-8").read())}
+    soft = json.loads(open(CFG + "/examples/softpay/dashboard.json", encoding="utf-8").read())
+    secrets = {d["tab"]: d["secret"] for d in json.loads(open(CFG + "/examples/softpay/datasets.json", encoding="utf-8").read())}
     cfg = dashboard_config.parse(soft)
     used = dashboard_config.used_columns(cfg)
     for tab, cols in used.items():
@@ -192,9 +194,8 @@ def test_missing_tab_is_explained(dash):
     assert any("no tab orders" in w for w in r["Warnings"])
 
 
-def test_dashboard_needs_sign_in_and_setup(env):  # noqa: F811
+def test_dashboard_needs_setup(env):  # noqa: F811
     s, client, _ = env
-    assert client.post("/analytics/api/dashboard/screen", headers=HDR, json={}).status_code == 401
     sign_in(client)
     s.dashboard_file.write_text("{not json", encoding="utf-8")
     assert "not valid JSON" in screen(client)["Error_"]
@@ -203,8 +204,8 @@ def test_dashboard_needs_sign_in_and_setup(env):  # noqa: F811
 # ------------------------------------------------------------ top 3 (Employee of the Month)
 
 def _top_screen(rows, **top):
-    from app.dashboard import Query, Screen
-    from app.sheetdata import Snapshot, Tab
+    from app.analytics.dashboard import Query, Screen
+    from app.analytics.sheetdata import Snapshot, Tab
     head = ["EMPID", "NAME", "CODE", "DAY", "STATUS"]
     raw = {"views": [{"key": "v", "name": "V"}], "filters": [{"id": "month", "label": "Month", "type": "month", "columns": {"att": "DAY"}, "default": "latest"}],
            "top": [dict({"kind": "Employee of the Month", "tab": "att", "subject": "EMPID", "name": "NAME", "code": "CODE", "photo": "/p/{code}.jpg",
@@ -241,8 +242,8 @@ def test_top_needs_enough_people_and_excludes_by_where():
 def test_top_tie_is_noted_and_viewer_without_names_gets_none():
     s = _top_screen(_people([0, 0, 0, 3, 4, 5]))
     assert s["Winners"][0]["Note"].startswith("Tied on 100 with 2 others")
-    from app.dashboard import Query, Screen
-    from app.sheetdata import Snapshot, Tab
+    from app.analytics.dashboard import Query, Screen
+    from app.analytics.sheetdata import Snapshot, Tab
     cfg = dashboard_config.parse({"views": [{"key": "v", "name": "V"}], "top": [{"kind": "K", "tab": "att", "subject": "EMPID", "name": "NAME",
         "points": [{"label": "A", "weight": 1, "where": [{"column": "STATUS", "op": "=", "value": "P"}]}]}],
         "access": {"defaultLevel": "totals"}})

@@ -361,7 +361,7 @@ export function AlertsModal({ opened, onClose, docId, rowId, party }) {
       <PartyHeader party={party} summary={total ? `Total Alert Messages Present For this ${party.noun} Is ${total}` : `No Alert Messages Present For this ${party.noun}`} />
       <Stack gap="sm">
         {(data || []).map((a) => (
-          <Textarea key={a.doc_id} label={`Transaction: ${a.doc_name}`} description="Alert Message" autosize minRows={2} value={messages[a.doc_id] || ''} onChange={(e) => setMessages((m) => ({ ...m, [a.doc_id]: e.currentTarget.value }))} />
+          <Textarea key={a.doc_id} label={`Transaction: ${a.doc_name}`} description="Alert Message" autosize minRows={2} value={messages[a.doc_id] || ''} onChange={(e) => { const vtVal = e.currentTarget.value; setMessages((m) => ({ ...m, [a.doc_id]: vtVal })) }} />
         ))}
         {(data || []).length === 0 && <EmptyState title="No transactions are linked to this master" hint="Alert messages are kept per transaction document." />}
         <Group justify="flex-end">

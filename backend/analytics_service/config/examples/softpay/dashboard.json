@@ -1,0 +1,94 @@
+{
+  "title": "Analytical Dashboard",
+  "subtitle": "",
+  "cacheMinutes": 10,
+  "currency": "₹",
+  "numberStyle": "indian",
+
+  "filters": [
+    { "id": "month", "label": "Month", "type": "month", "default": "latest",
+      "columns": { "payslips": "MNTHDATE", "payslip_leave": "MNTHDATE", "attendance": "AttDate", "leaves": "FromDate" } },
+    { "id": "branch", "label": "Branch", "column": "BRANCH" },
+    { "id": "department", "label": "Department", "column": "DEPARTMENT" }
+  ],
+
+  "wheel": { "title": "Headcount by department", "note": "Each wedge is a department; its length is its headcount.",
+             "tab": "employees", "groupBy": "DEPARTMENT", "measure": "count", "views": ["overview"] },
+
+  "top": [
+    { "kind": "Employee of the Month", "tab": "attendance", "subject": "EMPID", "name": "EMPNAME", "code": "EMPCODE",
+      "photo": "/EmpPhotos/{code}.jpg", "limit": 3, "minPeople": 5,
+      "where": [{ "column": "EMPCODE", "op": "not in", "value": ["SV99001", "SV99002"] }],
+      "points": [
+        { "label": "Attendance", "weight": 100, "where": [{ "column": "AttStatus", "op": "=", "value": "P" }],
+          "reason": "Present {good} of {total} recorded days" }
+      ] }
+  ],
+
+  "views": [
+    {
+      "key": "overview", "name": "Overview",
+      "cards": [
+        { "label": "Employees", "tab": "employees", "measure": "count", "note": "on the employee list" },
+        { "label": "Payslips", "tab": "payslips", "measure": "count", "trend": "Payslips by month" },
+        { "label": "Net pay", "tab": "payslips", "measure": { "sum": "NETPAY" }, "format": "money", "trend": "Net pay by month" },
+        { "label": "Average net pay", "tab": "payslips", "measure": { "avg": "NETPAY" }, "format": "money", "trend": "Average net pay by month" }
+      ],
+      "charts": [
+        { "title": "Headcount by branch", "kind": "share", "tab": "employees", "groupBy": "BRANCH", "measure": "count", "unit": "people" },
+        { "title": "Headcount by department", "kind": "bars", "tab": "employees", "groupBy": "DEPARTMENT", "measure": "count" },
+        { "title": "Branch by department", "kind": "heat", "tab": "employees", "groupBy": "BRANCH", "across": "DEPARTMENT", "measure": "count", "unit": "departments" }
+      ]
+    },
+    {
+      "key": "payroll", "name": "Payroll",
+      "charts": [
+        { "title": "Net pay by month", "heading": "Pay over time", "kind": "line", "tab": "payslips", "measure": { "sum": "NETPAY" }, "format": "money" },
+        { "title": "Earnings make-up", "heading": "Pay over time", "kind": "stacked", "tab": "payslips", "format": "money",
+          "parts": [ { "label": "Basic", "sum": "BASICAMT" }, { "label": "HRA", "sum": "HRAAMT" }, { "label": "DA", "sum": "DAAMT" },
+                     { "label": "Special", "sum": "SPLALLOW" }, { "label": "Conveyance", "sum": "CONVAMT" }, { "label": "Other", "sum": "OTHERAMT" } ] },
+        { "title": "Deductions make-up", "heading": "Pay over time", "kind": "stacked", "tab": "payslips", "format": "money",
+          "parts": [ { "label": "PF", "sum": "PFAMT" }, { "label": "ESI", "sum": "ESIAMT" }, { "label": "PT", "sum": "PTAMT" },
+                     { "label": "Loan", "sum": "LOANAMT" }, { "label": "Income tax", "sum": "IT" }, { "label": "Other", "sum": "OTHDEAMT" } ] },
+        { "title": "Net pay by department", "heading": "Where pay goes", "kind": "bars", "tab": "payslips", "groupBy": "DEPARTMENT", "measure": { "sum": "NETPAY" }, "format": "money" },
+        { "title": "Average net pay by branch", "heading": "Where pay goes", "kind": "bars", "tab": "payslips", "groupBy": "BRANCH", "measure": { "avg": "NETPAY" }, "format": "money" },
+        { "title": "People in each net pay band", "heading": "Where pay goes", "kind": "bands", "tab": "payslips", "column": "NETPAY",
+          "bins": [0, 10000, 20000, 30000, 50000, 75000, 100000, 1000000], "format": "money" },
+        { "title": "Loss-of-pay days by department", "heading": "Days", "kind": "bars", "tab": "payslips", "groupBy": "DEPARTMENT", "measure": { "sum": "LopDays" }, "decimals": 1 }
+      ]
+    },
+    {
+      "key": "workforce", "name": "Workforce",
+      "charts": [
+        { "title": "Headcount by designation", "kind": "bars", "tab": "employees", "groupBy": "DESIGNATION", "measure": "count" },
+        { "title": "Headcount by category", "kind": "share", "tab": "employees", "groupBy": "CATEGORY", "measure": "count", "unit": "people" },
+        { "title": "How complete employee records are", "kind": "quality", "tab": "employees",
+          "fields": ["MOBNO", "EMAIL", "DOB", "DOJ", "SEX", "BLODDGR", "FATHERNAME", "EDUCATQUA", "EMERCNTNO", "OFFEMAILID"] }
+      ]
+    },
+    {
+      "key": "leave", "name": "Leave",
+      "charts": [
+        { "title": "Leave days taken by type", "kind": "stacked", "tab": "payslip_leave", "series": "LEAVENAME", "measure": { "sum": "LDays" }, "decimals": 1 },
+        { "title": "Leave balance by type", "kind": "bars", "tab": "payslip_leave", "groupBy": "LEAVENAME", "measure": { "sum": "BalanceDays" }, "decimals": 1 },
+        { "title": "Leave requests by status", "kind": "share", "tab": "leaves", "groupBy": "Status", "measure": "count", "unit": "requests" }
+      ]
+    }
+  ],
+
+  "access": {
+    "minGroup": 3,
+    "subjects": { "payslips": "EMPID", "payslip_leave": "EMPID", "employees": "EMPID", "leaves": "EMPID" },
+    "dimensions": { "payslips": ["BRANCH", "DEPARTMENT"], "payslip_leave": [], "employees": ["BRANCH", "DEPARTMENT"], "leaves": [] },
+    "levels": {
+      "HR": { "*": "named" },
+      "MANAGER": { "employees": "named", "*": "totals" },
+      "EMPLOYEE": { "payslips": "none", "payslip_leave": "none", "leaves": "none", "*": "totals" }
+    },
+    "defaultLevel": "totals",
+    "columns": { "employees": { "MOBNO": { "default": "mask", "HR": "allow" }, "EMAIL": { "default": "mask", "HR": "allow" } } },
+    "confidential": { "roles": ["HR"], "seconds": 120 },
+    "approvers": ["HR"],
+    "requests": true
+  }
+}

@@ -341,7 +341,7 @@ export default function CompanyMasterPage() {
           <Building2 size={24} />
         </div>
         <div>
-          <Title order={2}>Company Master</Title>
+          <Title order={2}>Temple Head Name</Title>
           <Text size="sm" c="dimmed">{form.CompName || 'Trust details printed on receipts and reports'}</Text>
         </div>
       </Group>

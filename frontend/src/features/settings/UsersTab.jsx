@@ -294,21 +294,21 @@ export default function UsersTab() {
         <Stack>
           <Group align="flex-start" wrap="wrap" gap="lg">
             <Stack gap="sm" style={{ flex: '1 1 320px' }}>
-              <TextInput className="vt-field-required" label="User Code" required value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.currentTarget.value }))} />
-              <TextInput className="vt-field-required" label="User Name" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.currentTarget.value }))} />
-              <TextInput label="Department" value={form.department} onChange={(e) => setForm((f) => ({ ...f, department: e.currentTarget.value }))} />
+              <TextInput className="vt-field-required" label="User Code" required value={form.code} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, code: vtVal })) }} />
+              <TextInput className="vt-field-required" label="User Name" required value={form.name} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, name: vtVal })) }} />
+              <TextInput label="Department" value={form.department} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, department: vtVal })) }} />
               <Group align="flex-end" gap="sm">
-                <Checkbox color="kumkum" label="DOB" checked={form.chkDob} onChange={(e) => setForm((f) => ({ ...f, chkDob: e.currentTarget.checked }))} mb={8} />
+                <Checkbox color="kumkum" label="DOB" checked={form.chkDob} onChange={(e) => { const vtVal = e.currentTarget.checked; setForm((f) => ({ ...f, chkDob: vtVal })) }} mb={8} />
                 <DateInput aria-label="Date of birth" valueFormat="DD-MMM-YYYY" disabled={!form.chkDob} value={form.dob} onChange={(v) => setForm((f) => ({ ...f, dob: v }))} maxDate={new Date()} w={160} />
               </Group>
-              <TextInput label="Email ID" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.currentTarget.value }))} />
-              <TextInput label="Mobile No" value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.currentTarget.value }))} />
+              <TextInput label="Email ID" value={form.email} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, email: vtVal })) }} />
+              <TextInput label="Mobile No" value={form.mobile} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, mobile: vtVal })) }} />
               {!fs?.user_based && <Select className="vt-field-required" label="Role" required data={roleOptions} value={form.roleId} onChange={(v) => setForm((f) => ({ ...f, roleId: v || '' }))} clearable />}
-              <TextInput label={caption('DESIGNATION', 'Designation')} value={form.designation} onChange={(e) => setForm((f) => ({ ...f, designation: e.currentTarget.value }))} />
+              <TextInput label={caption('DESIGNATION', 'Designation')} value={form.designation} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, designation: vtVal })) }} />
               {!fs?.ad_auth && (
                 <>
-                  <PasswordInput className="vt-field-required" label="Password" required={!editingId} autoComplete="new-password" description={editingId ? 'Leave blank to keep the current password' : undefined} value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.currentTarget.value }))} />
-                  <PasswordInput className="vt-field-required" label="Confirm Password" required={!editingId} autoComplete="new-password" value={form.confirm} onChange={(e) => setForm((f) => ({ ...f, confirm: e.currentTarget.value }))} />
+                  <PasswordInput className="vt-field-required" label="Password" required={!editingId} autoComplete="new-password" description={editingId ? 'Leave blank to keep the current password' : undefined} value={form.password} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, password: vtVal })) }} />
+                  <PasswordInput className="vt-field-required" label="Confirm Password" required={!editingId} autoComplete="new-password" value={form.confirm} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, confirm: vtVal })) }} />
                   {fs?.pwd_rules && (
                     <Text size="xs" c="dimmed">
                       Password rules: min length {fs.rules.min_len}, alphabets {fs.rules.min_alpha}, numeric {fs.rules.min_numeric}, special characters {fs.rules.min_spl}, lower case {fs.rules.min_lower}, upper case {fs.rules.min_upper}.
@@ -317,8 +317,8 @@ export default function UsersTab() {
                   <DateInput label="Password Reset" valueFormat="DD-MMM-YYYY" value={form.pwdResetDt} onChange={(v) => setForm((f) => ({ ...f, pwdResetDt: v }))} w={180} />
                 </>
               )}
-              <Switch label="Inactive" checked={form.inactive} onChange={(e) => setForm((f) => ({ ...f, inactive: e.currentTarget.checked }))} />
-              {form.inactive && <Textarea className="vt-field-required" label="Inactive Remarks" required value={form.inactiveRmks} onChange={(e) => setForm((f) => ({ ...f, inactiveRmks: e.currentTarget.value }))} />}
+              <Switch label="Inactive" checked={form.inactive} onChange={(e) => { const vtVal = e.currentTarget.checked; setForm((f) => ({ ...f, inactive: vtVal })) }} />
+              {form.inactive && <Textarea className="vt-field-required" label="Inactive Remarks" required value={form.inactiveRmks} onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, inactiveRmks: vtVal })) }} />}
             </Stack>
             <Stack gap="xs" align="center" style={{ flex: '0 0 190px' }}>
               <div style={{ width: 170, height: 190, border: '1px solid var(--vt-line)', borderRadius: 12, background: 'var(--vt-sandal)', display: 'grid', placeItems: 'center', overflow: 'hidden', textAlign: 'center', padding: 8 }}>

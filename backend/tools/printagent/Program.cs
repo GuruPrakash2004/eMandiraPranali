@@ -301,6 +301,11 @@ namespace VTemplePrintAgent
                     {
                         var img = images[pageIndex];
                         var bounds = e.PageBounds;
+                        // The page is already a black/white raster at the printer's own resolution: draw it pixel-for-pixel.
+                        // Smooth interpolation would blur the strokes and the driver's halftoning would then break them into dots.
+                        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                        e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                         e.Graphics.DrawImage(img, new Rectangle(0, 0, bounds.Width, bounds.Height));
                         pageIndex++;
                         e.HasMorePages = pageIndex < images.Count;

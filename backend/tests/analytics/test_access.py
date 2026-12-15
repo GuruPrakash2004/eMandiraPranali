@@ -6,9 +6,9 @@ import time
 
 import pytest
 
-from app import pins, sheetdata, store
+from app.analytics import pins, sheetdata, store
 
-from tests.test_app import HDR, env, sign_in, wait  # noqa: F401 - env is a fixture
+from tests.analytics.test_app import HDR, env, sign_in, wait  # noqa: F401 - env is a fixture
 
 BASE_VIEW = {"key": "o", "name": "Orders", "cards": [
     {"label": "Order value", "tab": "orders", "measure": {"sum": "amount"}, "trend": "by month"},
@@ -45,7 +45,7 @@ def acc(env):  # noqa: F811
     s.dashboard_file.write_text(json.dumps(config(ACCESS)), encoding="utf-8")
     sheetdata._cache.clear()
     sign_in(client)
-    assert client.post("/analytics/api/transfer/start", headers=HDR, json={}).json()["Ok"]
+    assert client.post("/api/v1/analytics/transfer/start", json={}).json()["Ok"]
     assert wait(client)["Ok"]
     return s, client, sheet
 
@@ -55,17 +55,15 @@ def as_role(client, *roles, sub="u-" + "x"):
 
 
 def sign_in_as(client, roles, sub):
-    from tests.test_app import link
-    r = client.get("/analytics/auth", params={"t": link(roles, sub=sub)}, follow_redirects=False)
-    assert r.status_code == 303
+    sign_in(client, roles=roles, sub=sub)
 
 
 def screen(client, view="o", **filters):
-    return client.post("/analytics/api/dashboard/screen", headers=HDR, json={"query": {"View": view, "Filters": filters}}).json()
+    return client.post("/api/v1/analytics/dashboard/screen", json={"view": view, "filters": filters}).json()
 
 
 def post(client, path, **body):
-    return client.post("/analytics/api" + path, headers=HDR, json=body).json()
+    return client.post("/api/v1/analytics" + path, json=body).json()
 
 
 # ------------------------------------------------------------ PIN rules
@@ -93,7 +91,6 @@ def test_admin_and_named_see_everything(acc):
     _, client, _ = acc
     r = screen(client)
     assert {c["Title"] for c in r["Charts"]} >= {"Largest order", "Order sizes"} and r["Grids"]
-    assert r["Requestable"] == [] and r["CanApprove"]
 
 
 def test_totals_level_hides_records_and_single_figures(acc):
@@ -103,8 +100,6 @@ def test_totals_level_hides_records_and_single_figures(acc):
     titles = {c["Title"] for c in r["Charts"]}
     assert "Largest order" not in titles and "Order sizes" not in titles and r["Grids"] == []
     assert {"By region", "By status"} <= titles
-    assert {x["Value"] for x in r["Requestable"]} == {"named:orders"}
-    assert r["CanApprove"] is False
 
 
 def test_none_level_hides_the_tab(acc):
@@ -133,9 +128,9 @@ def test_small_groups_never_reach_any_total(acc):
     # find a customer the guard left out: changing their orders must change nothing a VIEWER can see
     rows = sheet.tabs["orders"]
     h = rows[0]
-    from app.dashboard import Screen, Query, Viewer
-    from app.dashboard_config import parse
-    from app.sheetdata import _cache
+    from app.analytics.dashboard import Screen, Query, Viewer
+    from app.analytics.dashboard_config import parse
+    from app.analytics.sheetdata import _cache
     snap = next(iter(_cache.values()))
     sc = Screen(parse(config(ACCESS)), snap, Query("o", {}), {"VIEWER"}, False, Viewer({"VIEWER"}))
     kept = {str(r[h.index("customer_id")]) for r in sc.base("orders")}
@@ -188,13 +183,13 @@ def test_column_rules_and_locked_cells(acc):
 def test_pin_unlocks_confidential_columns(acc):
     _, client, _ = acc
     as_role(client, "MANAGER", sub="m1")
-    q = {"View": "c", "Filters": {}}
-    first = post(client, "/confidential/reveal", query=q, key="c:0", pin="4719")
+    q = {"view": "c", "filters": {}}
+    first = post(client, "/confidential/reveal", **q, key="c:0", pin="4719")
     assert not first["Ok"] and "Create your PIN" in first["Message"]
     assert post(client, "/pin/set", pin="4719", confirm="4719")["Ok"]
-    wrong = post(client, "/confidential/reveal", query=q, key="c:0", pin="1357")
+    wrong = post(client, "/confidential/reveal", **q, key="c:0", pin="1357")
     assert not wrong["Ok"] and "tries left" in wrong["Message"]
-    ok = post(client, "/confidential/reveal", query=q, key="c:0", pin="4719")
+    ok = post(client, "/confidential/reveal", **q, key="c:0", pin="4719")
     assert ok["Ok"] and ok["Seconds"] == 60
     phone = ok["Grid"]["Columns"].index("phone")
     assert all(r[phone].startswith("98400") for r in ok["Grid"]["Rows"])
@@ -209,45 +204,11 @@ def test_confidential_needs_permission_even_with_pin(acc):
     store.add_request("v2", "V", "named:customers", "testing", 4)
     store.decide_request(store.pending_requests()[0]["RequestID"], True, "admin", "")
     assert post(client, "/pin/set", pin="4719", confirm="4719")["Ok"]
-    r = post(client, "/confidential/reveal", query={"View": "c", "Filters": {}}, key="c:0", pin="4719")
+    r = post(client, "/confidential/reveal", view="c", filters={}, key="c:0", pin="4719")
     assert not r["Ok"] and "98400" not in json.dumps(r)
-    assert {x["Value"] for x in screen(client, view="c")["Requestable"]} == {"confidential"}
 
 
-# ------------------------------------------------------------ requests
-
-def test_request_and_approval(acc):
-    _, client, _ = acc
-    as_role(client, "VIEWER", sub="v3")
-    assert not post(client, "/requests/ask", permission="named:secret_tab", reason="because", hours=4)["Ok"]
-    assert not post(client, "/requests/ask", permission="named:orders", reason="x", hours=4)["Ok"]       # no reason
-    assert not post(client, "/requests/ask", permission="named:orders", reason="monthly review", hours=5)["Ok"]
-    assert post(client, "/requests/ask", permission="named:orders", reason="monthly review", hours=4)["Ok"]
-    assert not post(client, "/requests/ask", permission="named:orders", reason="monthly review", hours=4)["Ok"]  # twice
-    assert post(client, "/requests/pending")["Items"] == []                  # not an approver
-    assert not post(client, "/requests/decide", requestId=1, approve=True)["Ok"]
-    mine = post(client, "/requests/mine")["Items"]
-    assert mine[0]["Status"] == "PENDING" and mine[0]["PermissionName"] == "Names and details in orders"
-
-    as_role(client, "MANAGER", sub="m9")
-    items = post(client, "/requests/pending")["Items"]
-    assert [i["Requester"] for i in items] == ["Test User"]
-    assert post(client, "/requests/decide", requestId=items[0]["RequestID"], approve=True, note="ok")["Ok"]
-    assert not post(client, "/requests/decide", requestId=items[0]["RequestID"], approve=False)["Ok"]    # already decided
-
-    as_role(client, "VIEWER", sub="v3")
-    r = screen(client)
-    assert r["Grids"] and "Largest order" in {c["Title"] for c in r["Charts"]}
-
-
-def test_nobody_decides_their_own_request(acc):
-    _, client, _ = acc
-    as_role(client, "MANAGER", sub="m5")
-    assert post(client, "/requests/ask", permission="confidential", reason="audit check", hours=1)["Ok"]
-    assert post(client, "/requests/pending")["Items"] == []
-    rid = store.my_requests("m5")[0]["RequestID"]
-    assert "own request" in post(client, "/requests/decide", requestId=rid, approve=True)["Message"]
-
+# ------------------------------------------------------------ grants
 
 def test_grants_run_out(acc):
     _, client, _ = acc
@@ -264,11 +225,11 @@ def test_audit_is_admin_only(acc):
     _, client, _ = acc
     assert post(client, "/audit")["Items"][-1]["Action"] in ("Transfer started",)
     as_role(client, "MANAGER", sub="m1")
-    assert client.post("/analytics/api/audit", headers=HDR, json={}).status_code == 403
+    assert client.post("/api/v1/analytics/audit", json={}).status_code == 403
 
 
 def test_access_config_mistakes():
-    from app.dashboard_config import DashboardConfigError, parse
+    from app.analytics.dashboard_config import DashboardConfigError, parse
     with pytest.raises(DashboardConfigError, match="defaultLevel"):
         parse(config({"defaultLevel": "all"}))
     with pytest.raises(DashboardConfigError, match="levels"):
@@ -295,9 +256,9 @@ def test_safe_dimensions_keep_more_people_and_stay_safe(acc):
     assert left(screen(client)["Notes"]) < left(strict)
     # the differencing check again, with the looser grouping
     before = every_screen(client)
-    from app.dashboard import Screen, Query, Viewer
-    from app.dashboard_config import parse
-    from app.sheetdata import _cache
+    from app.analytics.dashboard import Screen, Query, Viewer
+    from app.analytics.dashboard_config import parse
+    from app.analytics.sheetdata import _cache
     snap = next(iter(_cache.values()))
     sc = Screen(parse(cfg), snap, Query("o", {}), {"VIEWER"}, False, Viewer({"VIEWER"}))
     rows = sheet.tabs["orders"]

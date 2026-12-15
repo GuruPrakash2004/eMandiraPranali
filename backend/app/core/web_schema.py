@@ -225,7 +225,7 @@ def provision(conn: Connection | None = None, _own: bool = False) -> list[str]:
                     done.append("Ask the Data menu")
         except Exception as exc:  # noqa: BLE001
             log.warning("web tables: could not add the Ask the Data menu row (%s)", str(exc).splitlines()[0][:160])
-    try:  # the Seva Analytics menu row needs no table of its own (the sidecar keeps its own state)
+    try:  # the Seva Analytics menu row needs no table of its own (it keeps its own state in app/analytics/data/module.db)
         with _Step(conn, _own):
             if conn.execute(text(_ANALYTICS_MENU)).rowcount:
                 done.append("Seva Analytics menu")

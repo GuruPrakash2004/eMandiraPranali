@@ -37,7 +37,13 @@ _ORIGIN_RE = re.compile(r"^https?://[A-Za-z0-9.\-\[\]:]+$")
 PREVIEW_DPI = 144  # the on-screen preview shows 1.5-2 px per point; 203 dpi is only needed for the thermal printer
 
 
-def pdf_to_pages(pdf_bytes: bytes, dpi: int = RASTER_DPI) -> list[dict]:
+# Grey level at/above which a pixel prints white. High on purpose: anti-aliased edge pixels of thin strokes (Tamil vowel signs,
+# small digits) stay black, so a thermal head gets solid glyphs instead of a halftone it would turn into dots.
+BILEVEL_CUTOFF = 215
+_BILEVEL_LUT = bytes(0 if i < BILEVEL_CUTOFF else 255 for i in range(256))
+
+
+def pdf_to_pages(pdf_bytes: bytes, dpi: int = RASTER_DPI, bilevel: bool = False) -> list[dict]:
     """Rasterises every page of `pdf_bytes` to a PNG at RASTER_DPI and
     returns `[{"png": "<base64>", "w": <points>, "h": <points>}, ...]` —
     the exact shape the Print Agent's `/print` body expects. Page size is
@@ -48,7 +54,12 @@ def pdf_to_pages(pdf_bytes: bytes, dpi: int = RASTER_DPI) -> list[dict]:
     pages = []
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
         for page in doc:
-            pix = page.get_pixmap(matrix=matrix, alpha=False)
+            if bilevel:
+                # pure black/white: a printer driver must not halftone the anti-aliased grey of a 203 dpi raster
+                raw = page.get_pixmap(matrix=matrix, alpha=False, colorspace=fitz.csGRAY)
+                pix = fitz.Pixmap(fitz.csGRAY, raw.width, raw.height, bytes(raw.samples).translate(_BILEVEL_LUT), False)
+            else:
+                pix = page.get_pixmap(matrix=matrix, alpha=False)
             pages.append(
                 {
                     "png": base64.b64encode(pix.tobytes("png")).decode("ascii"),

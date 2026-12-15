@@ -1,0 +1,33 @@
+# e-Mandira Pranali (temple) worked example. Copy to config/settings.toml, then fill in the blanks.
+# The database login comes from MD_DATABASE_URL at start-up (a READ-ONLY login), not from this file.
+# The link secret (secrets/link-secret) must be the same text as MD_LINK_SECRET in backend/.env.
+
+[app]
+name = "e-Mandira Pranali"
+instance = "emandira-temple"       # one short unique name per temple: stops two temples writing to one sheet
+host = "127.0.0.1"
+port = 8765
+base_path = "/analytics"           # the e-Mandira backend forwards /analytics/* here (api/v1/analytics_proxy.py)
+theme = "light"
+palette = "temple"                 # e-Mandira maroon + gold
+font = "jakarta"
+back_url = "/analytics-hub"
+session_hours = 8
+
+[database]
+datasets = "config/examples/temple/datasets.json"
+
+[sheet]
+spreadsheet = ""                   # a Google Sheet link or ID; share it with the service account as Editor
+encrypt = false                    # the temple chose to copy devotee details as plain text (no secret columns are listed)
+header_color = "#7A1F1F"
+
+[dashboard]
+file = "config/examples/temple/dashboard.json"
+
+[auth]
+token_minutes = 5
+
+[roles]
+admin = ["ADMIN", "SUPERADMIN"]
+transfer = []

@@ -1,21 +1,20 @@
 """Phase 4: the Settings page (admin only), settings saved there winning over settings.toml, Test connection."""
-from app import store
-from app.config import load_settings
+from app.analytics import store
+from app.analytics.config import load_settings
 
-from tests.test_app import HDR, env, sign_in  # noqa: F401 - env is a fixture
-from tests.test_access import as_role, post
+from tests.analytics.test_app import HDR, env, sign_in  # noqa: F401 - env is a fixture
+from tests.analytics.test_access import as_role, post
 
 SHEET = "https://docs.google.com/spreadsheets/d/" + "A" * 44 + "/edit#gid=0"
 
 
-def test_settings_page_is_admin_only(env):  # noqa: F811
+def test_settings_are_admin_only(env):  # noqa: F811
     _, client, _ = env
     sign_in(client)
-    assert b"rsPanel" in client.get("/analytics/settings").content
+    assert client.post("/api/v1/analytics/settings/get").status_code == 200
     as_role(client, "STAFF", sub="s9")
-    assert b"Only the administrator" in client.get("/analytics/settings").content
-    assert client.post("/analytics/api/settings/get", headers=HDR, json={}).status_code == 403
-    assert client.post("/analytics/api/settings/save", headers=HDR, json={"sheet": SHEET}).status_code == 403
+    assert client.post("/api/v1/analytics/settings/get", json={}).status_code == 403
+    assert client.post("/api/v1/analytics/settings/save", json={"sheet": SHEET}).status_code == 403
 
 
 def test_get_and_save(env):  # noqa: F811
@@ -27,7 +26,7 @@ def test_get_and_save(env):  # noqa: F811
     assert not post(client, "/settings/save", sheet=SHEET, cacheMinutes=0)["Ok"]
     assert not post(client, "/settings/save", sheet=SHEET, cacheMinutes=5, headerColor="red")["Ok"]
     ok = post(client, "/settings/save", sheet=SHEET, encrypt=False, cacheMinutes=5, headerColor="#123ABC")
-    assert ok["Ok"] and "Run Transfer" in ok["Message"]
+    assert ok["Ok"] and "Run the transfer" in ok["Message"]
     saved = store.setting_overrides()
     assert saved == {"spreadsheet": "A" * 44, "encrypt": "0", "cache_minutes": "5", "header_color": "#123abc"}
     log = store.audit_recent()[0]
@@ -42,7 +41,7 @@ def test_saved_settings_win_over_the_file(env, tmp_path):  # noqa: F811
                          "database_url": "sqlite:///evil.db"}, "admin")
     s = load_settings(f)
     assert (s.spreadsheet_id, s.encrypt, s.header_color, s.cache_minutes) == ("C" * 44, False, "#000000", 7)
-    assert s.database_url == ""                     # only the four page settings can be saved, never the database
+    assert not hasattr(s, "database_url")           # only the four page settings can be saved; the database login is the app's own
 
 
 def test_test_connection_and_key(env):  # noqa: F811

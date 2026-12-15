@@ -19,7 +19,7 @@ HEAVY_GETS = ("/preview", "/pages", "/bulk-pdf")
 EXPECTED_PUBLIC = {
     ("GET", "/auth/financial-years"),
     ("POST", "/auth/login"),
-    ("POST", "/auth/refresh"),
+    ("POST", "/auth/logout"),  # must work with an expired session: it only drops the session and clears the cookie
     ("GET", "/db-settings"),
     ("PUT", "/db-settings"),
     ("POST", "/db-settings/databases"),

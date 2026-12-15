@@ -387,15 +387,13 @@ class Screen:
         if held:
             notes.append("Some charts need more access and are not shown.")
         notes.extend(sorted(self.ignored))
-        requestable = [] if not self.access.requests else [{"Value": k, "Label": v} for k, v in self.needs.items()]
         return {
             "Error_": "", "Title": self.cfg.title,
             "Subtitle": self.view.name + (" · " + " · ".join(active) if active else "") + (" · " + self.cfg.subtitle if self.cfg.subtitle else ""),
             "AsOf": self.snap.as_of, "View": self.view.key, "Views": [{"Key": v.key, "Name": v.name} for v in self.views],
             "Filters": filters, "CanRefresh": self.can_refresh, "NumberStyle": self.cfg.number_style,
             "Cards": cards, "Wheel": wheel, "Winners": winners, "Summary": summary, "Charts": charts, "Grids": grids, "Notes": notes,
-            "Warnings": list(dict.fromkeys(self.warnings)), "Requestable": requestable,
-            "CanApprove": self.viewer.admin or bool(self.viewer.roles & self.access.approvers),
+            "Warnings": list(dict.fromkeys(self.warnings)),
             "PinSeconds": self.access.confidential_seconds,
         }
 
@@ -796,8 +794,6 @@ class Screen:
         unlocked = bool(locked) and self.viewer.reveal == key and self.may_unlock() and self.viewer.decrypt is not None
         out["Confidential"] = [n for n, _ in idx if n in locked]
         out["CanUnlock"] = bool(locked) and self.may_unlock()
-        if locked and not self.may_unlock() and self.access.requests:
-            self.needs["confidential"] = "Confidential details"
         if c.sort and (si := self.col(c.tab, c.sort)) is not None:
             rows = sorted(rows, key=lambda r: (num(r[si]) is None, -(num(r[si]) or 0), cell_text(r[si])))
         shown = rows[:c.top or 50]

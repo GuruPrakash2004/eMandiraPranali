@@ -38,7 +38,8 @@ function tryFocus(container) {
 
   const first = Array.from(container.querySelectorAll(FIELD_SELECTOR)).find(isUsable)
   if (!first) return false
-  first.focus({ preventScroll: false })
+  // preventScroll: focusing a field must never scroll the page down; a new screen always opens at its top
+  first.focus({ preventScroll: true })
   if (first.tagName === 'INPUT' && !first.readOnly && typeof first.select === 'function') {
     // Text ready to be typed over, same feel as the legacy EXE's field entry.
     try {

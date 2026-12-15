@@ -5,7 +5,22 @@ import axios from 'axios'
 
 // Unset = same origin: the backend serves this site and the API under /api/v1, so a deployed build needs no config.
 // (`npm run dev` proxies /api to the backend, see vite.config.js.) Set VITE_API_BASE_URL only to point at another server.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+// When both the page and the configured API are on this machine, the API host follows the address the page was opened
+// at: a build made with VITE_API_BASE_URL=http://localhost:8010 still works when opened as http://127.0.0.1:8010
+// (otherwise the login cookie belongs to another host and every request is "not signed in").
+function resolveBaseUrl() {
+  const configured = import.meta.env.VITE_API_BASE_URL
+  if (!configured) return '/api/v1'
+  try {
+    const u = new URL(configured)
+    const loopback = (h) => ['localhost', '127.0.0.1', '[::1]', '::1'].includes(h)
+    if (typeof window !== 'undefined' && loopback(u.hostname) && loopback(window.location.hostname)) u.hostname = window.location.hostname
+    return u.toString().replace(/\/$/, '')
+  } catch {
+    return configured
+  }
+}
+const BASE_URL = resolveBaseUrl()
 
 /** Absolute URL for a backend path, for tags that cannot go through axios (e.g. <video src>). */
 export const apiUrl = (path) => `${BASE_URL || ''}${path}`

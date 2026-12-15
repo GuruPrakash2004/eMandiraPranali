@@ -38,3 +38,8 @@ kaleido
 flask
 anthropic
 openpyxl==3.1.5
+
+# Seva Analytics (app/analytics): Google Sheets transfer + dashboard
+google-api-python-client>=2.150
+google-auth>=2.36
+cryptography>=43

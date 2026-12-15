@@ -411,7 +411,7 @@ export default function MasterPage() {
                   required
                   readOnly={!editing}
                   value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, code: e.currentTarget.value, name: e.currentTarget.value }))}
+                  onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, code: vtVal, name: vtVal })) }}
                   onBlur={(e) => checkSimilar(e.currentTarget.value)}
                   maw={520}
                 />
@@ -424,7 +424,7 @@ export default function MasterPage() {
                     required
                     readOnly={!editing}
                     value={form.code}
-                    onChange={(e) => setForm((f) => ({ ...f, code: e.currentTarget.value }))}
+                    onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, code: vtVal })) }}
                     onBlur={(e) => {
                       checkSimilar(e.currentTarget.value)
                       fillFromCode(e.currentTarget.value)
@@ -437,7 +437,7 @@ export default function MasterPage() {
                     required
                     readOnly={!editing}
                     value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.currentTarget.value }))}
+                    onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, name: vtVal })) }}
                     maw={520}
                   />
                 </>
@@ -502,7 +502,7 @@ export default function MasterPage() {
                 description="Inactive records stay in the list but are not offered in dropdowns."
                 disabled={!editing}
                 checked={form.inactive}
-                onChange={(e) => setForm((f) => ({ ...f, inactive: e.currentTarget.checked }))}
+                onChange={(e) => { const vtVal = e.currentTarget.checked; setForm((f) => ({ ...f, inactive: vtVal })) }}
               />
               )}
               {form.inactive && !layout?.hide_inactive && (
@@ -515,7 +515,7 @@ export default function MasterPage() {
                   minRows={2}
                   maw={520}
                   value={form.inactiveRmks}
-                  onChange={(e) => setForm((f) => ({ ...f, inactiveRmks: e.currentTarget.value }))}
+                  onChange={(e) => { const vtVal = e.currentTarget.value; setForm((f) => ({ ...f, inactiveRmks: vtVal })) }}
                 />
               )}
             </Stack>

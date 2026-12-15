@@ -109,7 +109,7 @@ export default function BulkUpdateTab() {
                 <TextInput
                   label={f.name}
                   value={filterValues[f.name] || ''}
-                  onChange={(e) => setFilterValues((v) => ({ ...v, [f.name]: e.currentTarget.value }))}
+                  onChange={(e) => { const vtVal = e.currentTarget.value; setFilterValues((v) => ({ ...v, [f.name]: vtVal })) }}
                 />
               </Grid.Col>
             ))}

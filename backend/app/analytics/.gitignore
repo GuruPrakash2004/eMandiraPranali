@@ -1,0 +1,11 @@
+secrets/*
+!secrets/README.md
+data/
+config/settings.toml
+config/datasets.json
+config/dashboard.json
+google-sa*.json
+*-sheets-*.json
+config/settings.*.toml
+__pycache__/
+.pytest_cache/

@@ -23,7 +23,7 @@ from sqlalchemy.engine import Connection
 from app.core.db import get_conn, get_engine
 from app.core.security import CurrentUser, check_right, get_current_user, require_right_from_path
 from app.meta.menu import RIGHT_PRINT
-from app.print import page_fit, pdf_generator, print_agent, print_prefs, render_cache, rpt_bridge, rpt_print, voucher_print
+from app.print import indic_fix, page_fit, pdf_generator, print_agent, print_prefs, render_cache, rpt_bridge, rpt_print, voucher_print
 from app.print.rpt_registry import get_option, list_options
 
 router = APIRouter(prefix="/print", tags=["print"])
@@ -48,7 +48,7 @@ def _render_fitted(job: rpt_print.PrintJob) -> tuple[bytes, page_fit.Page]:
     t0 = time.perf_counter()
     r = rpt_bridge.render(job)
     t1 = time.perf_counter()
-    fitted = page_fit.fit_pdf(r.pdf, paper_kind=r.paper_kind, bottom_margin_pt=r.bottom_margin_pt, widened_right_pt=r.widened_right_pt, orig_page_pt=r.orig_page_pt)
+    fitted = page_fit.fit_pdf(indic_fix.reshape_indic(r.pdf), paper_kind=r.paper_kind, bottom_margin_pt=r.bottom_margin_pt, widened_right_pt=r.widened_right_pt, orig_page_pt=r.orig_page_pt)
     print(f"[print] timing: bridge render {t1 - t0:.2f}s, page fit {time.perf_counter() - t1:.2f}s ({job.rpt_file})", flush=True)
     return fitted
 
@@ -351,7 +351,7 @@ def pages_for_local_agent(
     """
     done = _rendered(conn, doc_id, record_id, option_name=option_name)
     return {
-        "pages": render_cache.cache.get_or_compute(("pages", doc_id, record_id, option_name, print_agent.RASTER_DPI), lambda: print_agent.pdf_to_pages(done.pdf)),
+        "pages": render_cache.cache.get_or_compute(("pages-bw", doc_id, record_id, option_name, print_agent.RASTER_DPI), lambda: print_agent.pdf_to_pages(done.pdf, bilevel=True)),
         "copies": done.copies,
         "name": f"{doc_id}-{record_id}",
     }

@@ -11,6 +11,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
+from app.core.db import get_engine
 from . import source, store
 from .cipher import SensitiveCipher
 from .config import Settings, load_datasets
@@ -82,7 +83,7 @@ def _run(settings: Settings, job: JobState, force: bool, check_only: bool, start
         if not check_only:
             run_id = store.add_run(settings.instance, started_by)
         specs = load_datasets(settings.datasets_file)
-        db = source.make_engine(settings.database_url)
+        db = get_engine()                      # the main app's own database login (SELECTs only run here)
         sheet = engine = None
         if not check_only:
             _change(lambda: setattr(job, "phase", "Connecting to Google Sheets..."))

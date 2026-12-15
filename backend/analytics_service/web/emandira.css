@@ -1,0 +1,123 @@
+/* e-Mandira Pranali look for every page of this module: the logo palette (deep maroon, temple gold, ivory), Marcellus
+   headings over Noto Sans, rounded white cards on an ivory ground, pill buttons and a gold table header. The values
+   are the ones in e-Mandira's frontend/src/theme (theme.js + global.css), so the two apps read as one.
+   Dark is the same palette inverted: maroon-brown surfaces, ivory text, gold accents. Never neutral black or blue.
+   Loaded after theme.css / dashboard.css / settings.css / transfer.css; those files stay as softpay wrote them. */
+
+/* ---------------------------------------------------------------- the module's variables, in e-Mandira's colours */
+:root, [data-theme="light"] {
+    --bg-body: #fbf6ec; --side-bg: #fffdf8; --card-bg: #ffffff;
+    --text-main: #2a211c; --text-secondary: #2a211c; --text-muted: #6b5e55; --text-dim: #6b5e55; --accent-white: #ffffff;
+    --border-color: #eadfd3; --border-input: #cdbba8;
+    --accent-primary: #7a1f1f; --accent-hover: #5a1414;
+    --accent-gradient: linear-gradient(135deg, #7a1f1f 0%, #5a1414 100%);
+    --accent-focus-ring: rgba(199, 154, 61, 0.35);
+    --accent-emerald: #2e7d32; --accent-rose: #c62828; --accent-amber: #b26a00;
+    --card-shadow: 0 2px 12px rgba(90, 20, 20, 0.07); --card-shadow-hover: 0 10px 24px rgba(90, 20, 20, 0.12);
+    --row-hover-bg: #fbf0d2;
+    --md-header: #fffdf8; --md-gold-chip: #fbf0d2; --md-chip-ink: #5a1414; --md-ink: #2a211c;
+}
+[data-theme="dark"] {
+    --bg-body: #1c0a0a; --side-bg: #240e0e; --card-bg: #2a1111;
+    --text-main: #f3e7d6; --text-secondary: #e2d2bf; --text-muted: #c9ae9a; --text-dim: #c9ae9a; --accent-white: #f3e7d6;
+    --border-color: #4a2626; --border-input: #6a3a3a;
+    --accent-primary: #f4e1a6; --accent-hover: #e4c76c;
+    --accent-gradient: linear-gradient(135deg, #7a1f1f 0%, #c79a3d 100%);
+    --accent-focus-ring: rgba(244, 225, 166, 0.30);
+    --accent-emerald: #8bc48f; --accent-rose: #f2a0a0; --accent-amber: #e4c76c;
+    --card-shadow: 0 2px 14px rgba(0, 0, 0, 0.30); --card-shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.40);
+    --row-hover-bg: #3a1c1c;
+    --md-header: #240e0e; --md-gold-chip: rgba(244, 225, 166, 0.10); --md-chip-ink: #f4e1a6; --md-ink: #f3e7d6;
+}
+
+/* ---------------------------------------------------------------- the dashboard's own variables (dashboard.css) */
+.an-wrap, .rs-wrap { --an-card: #ffffff; --an-card2: #fbf6ec; --an-line: #eadfd3; --an-grid: #f1e8dc; --an-ink: #2a211c; --an-dim: #6b5e55;
+    --an-warn: #876428; --an-bad: #c62828; --an-accent: var(--accent-primary);
+    --an-s0: #7a1f1f; --an-s1: #c79a3d; --an-s2: #cf6e6e; --an-s3: #876428; --an-s4: #e4c76c; --an-s5: #5a1414;
+    --rs-card: #ffffff; --rs-card2: #fbf6ec; --rs-line: #eadfd3; --rs-ink: #2a211c; --rs-dim: #6b5e55;
+    --rs-ok: #2e7d32; --rs-bad: #c62828; --rs-warn: #876428; --rs-accent: var(--accent-primary); }
+[data-theme="dark"] .an-wrap, [data-theme="dark"] .rs-wrap { --an-card: #2a1111; --an-card2: #341818; --an-line: #4a2626; --an-grid: #3a1c1c;
+    --an-ink: #f3e7d6; --an-dim: #c9ae9a; --an-warn: #e4c76c; --an-bad: #f2a0a0;
+    --an-s0: #e39e9e; --an-s1: #f4e1a6; --an-s2: #cf6e6e; --an-s3: #c79a3d; --an-s4: #f6ebc9; --an-s5: #b84848;
+    --rs-card: #2a1111; --rs-card2: #341818; --rs-line: #4a2626; --rs-ink: #f3e7d6; --rs-dim: #c9ae9a;
+    --rs-ok: #8bc48f; --rs-bad: #f2a0a0; --rs-warn: #e4c76c; }
+[data-theme="light"] .an-wrap, [data-theme="light"] .rs-wrap { --an-card: #ffffff; --an-card2: #fbf6ec; --an-line: #eadfd3; --an-grid: #f1e8dc;
+    --an-ink: #2a211c; --an-dim: #6b5e55; --an-warn: #876428; --an-bad: #c62828;
+    --an-s0: #7a1f1f; --an-s1: #c79a3d; --an-s2: #cf6e6e; --an-s3: #876428; --an-s4: #e4c76c; --an-s5: #5a1414;
+    --rs-card: #ffffff; --rs-card2: #fbf6ec; --rs-line: #eadfd3; --rs-ink: #2a211c; --rs-dim: #6b5e55;
+    --rs-ok: #2e7d32; --rs-bad: #c62828; --rs-warn: #876428; }
+
+/* ---------------------------------------------------------------- type */
+html, body { font-family: "Noto Sans", "Noto Sans Kannada", system-ui, sans-serif; background: var(--bg-body); color: var(--text-main);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.an-title, .stx-title, .rs-wrap h3, .an-section, .md-title { font-family: Marcellus, Georgia, serif; font-weight: 400; letter-spacing: 0; }
+.an-title { font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem); }
+.an-wrap, .rs-wrap, .stx-back { font-family: "Noto Sans", "Noto Sans Kannada", system-ui, sans-serif; }
+
+/* ---------------------------------------------------------------- the slim header of a standalone page (hidden when embedded) */
+.md-bar, .md-settings .md-top { background: var(--md-header); border: 1px solid var(--border-color); border-radius: 16px;
+    padding: 8px 14px; margin-bottom: 14px; gap: 10px 14px; box-shadow: var(--card-shadow); }
+.md-logo { height: 38px; width: auto; display: block; }
+.md-logo-dark { display: none; }
+[data-theme="dark"] .md-logo-light { display: none; }
+[data-theme="dark"] .md-logo-dark { display: block; }
+.md-brand { display: inline-flex; align-items: center; margin-right: 6px; }
+.md-home, .md-settings .md-top a { color: var(--accent-primary); font-weight: 600; font-size: 13px; text-decoration: none; }
+.md-home:hover, .md-settings .md-top a:hover { text-decoration: underline; }
+[data-embed="1"] .md-bar, [data-embed="1"] .md-settings .md-top { display: none; }
+[data-embed="1"] .md-page, [data-embed="1"] .rs-wrap.md-settings { padding-top: 6px; }
+
+/* ---------------------------------------------------------------- buttons, tabs, inputs */
+.an-btn, .stx-btn, .rs-btn, .an-tab { border-radius: 999px; font-weight: 600; font-family: inherit; }
+.an-btn, .stx-btn:not(.primary), .rs-btn:not(.primary) { background: var(--card-bg); color: var(--accent-primary); border: 1px solid var(--border-color); }
+.an-btn:hover, .stx-btn:not(.primary):hover { border-color: var(--accent-primary); }
+.stx-btn.primary, .rs-btn.primary, .an-tab.on, .an-tab[aria-selected="true"] { background: var(--accent-gradient); color: #fbf6ec; border-color: transparent; }
+[data-theme="dark"] .stx-btn.primary, [data-theme="dark"] .rs-btn.primary, [data-theme="dark"] .an-tab.on, [data-theme="dark"] .an-tab[aria-selected="true"] { color: #fbf6ec; }
+.an-wrap .an-input, .rs-input, .rs-wrap input, .rs-wrap select { background: var(--an-card2); color: var(--an-ink); border: 1px solid var(--an-line); border-radius: 12px; }
+:where(a, button, input, select, summary, [role="button"]):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- cards, tables */
+.an-wrap [class*="an-card"], .an-wrap .an-tile, .an-wrap .an-chart, .rs-panel { border-color: var(--an-line); border-radius: 16px; }
+.an-wrap .an-table th { background: var(--md-gold-chip) !important; color: var(--md-chip-ink) !important; font-weight: 700; letter-spacing: .4px; }
+.an-wrap .an-table tr:hover td { background: var(--row-hover-bg) !important; }
+
+/* ---------------------------------------------------------------- the transfer popup */
+.stx-back { background: rgba(43, 9, 9, 0.55); --stx-bad: #c62828; --stx-warn: #876428; }
+[data-theme="dark"] .stx-back { background: rgba(18, 6, 6, 0.70); --stx-bad: #f2a0a0; --stx-warn: #e4c76c; }
+.stx-box { border-radius: 20px; }
+
+/* ---------------------------------------------------------------- people and top-3 cards: maroon and gold, not the hues softpay picked */
+.an-avatar { background: linear-gradient(140deg, #7a1f1f, #5a1414); box-shadow: inset 0 0 0 1px rgba(244, 225, 166, 0.30); }
+@supports (width: mod(10px, 3px)) {      /* each name keeps its own shade, but only between deep maroon and bronze */
+    .an-avatar { background: linear-gradient(140deg, hsl(mod(var(--h), 38) 58% 34%), hsl(calc(mod(var(--h), 38) + 8) 60% 22%)); }
+    .an-avatar.big { background: conic-gradient(from 200deg, hsl(mod(var(--h), 38) 58% 40%), hsl(calc(mod(var(--h), 38) + 30) 58% 32%), hsl(mod(var(--h), 38) 58% 40%)); }
+}
+.an-fback { background: linear-gradient(180deg, #8a2a2a, #3a0e0e 34%, #2b0909 70%, #7a1f1f); box-shadow: inset 0 0 0 1px rgba(244, 225, 166, 0.40), 0 40px 80px -30px rgba(43, 9, 9, 0.8); }
+.an-fcover { background: linear-gradient(90deg, rgba(244, 225, 166, 0.30), transparent 9%, transparent 93%, rgba(244, 225, 166, 0.26)),
+    linear-gradient(180deg, rgba(150, 50, 50, 0.60), rgba(60, 14, 14, 0.93) 18%, rgba(43, 9, 9, 0.97) 56%, rgba(60, 14, 14, 0.93) 80%, rgba(150, 50, 50, 0.60)); }
+.an-print.rk2 { --rk: #d9cfc4; --rk2: #8a7d70; }
+.an-pin { background: linear-gradient(180deg, #fffdf8, #f6ecda); }
+/* the top-3 cards are printed paper: ivory in the dark theme too, so their dark text stays readable */
+
+/* ---------------------------------------------------------------- heat board ("Sevas by weekday"): two columns, not one long column */
+.an-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; align-items: start; }
+@media (max-width: 900px) { .an-board { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- small screens (found with frontend/public/analytics-lab.html) */
+/* bands chart: a column is narrower than its range label on a phone, so the label wraps (after the dash) instead of running into the next one */
+.an-band > span { white-space: normal; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+/* a filter's drop-down (long seva names) is never wider than its box, so the page cannot scroll sideways */
+.an-wrap .an-filters label { min-width: 0; max-width: 100%; }
+.an-wrap .an-filters .an-input { max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+    .an-wrap .an-filters label { flex: 1 1 100%; }
+    .an-wrap .an-filters .an-input { width: 100%; min-width: 0; }
+}
+
+/* ---------------------------------------------------------------- tables: text wraps so the table fits; no scrollbar strip */
+.an-wrap .an-table th, .an-wrap .an-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.an-wrap .an-table th { white-space: nowrap; }
+.an-wrap .an-table .num { white-space: nowrap; }
+/* a table or card row that is still wider than the screen scrolls by touch or drag, without the bar underneath */
+.an-tablewrap, .an-prints { scrollbar-width: none; -ms-overflow-style: none; }
+.an-tablewrap::-webkit-scrollbar, .an-prints::-webkit-scrollbar { display: none; }

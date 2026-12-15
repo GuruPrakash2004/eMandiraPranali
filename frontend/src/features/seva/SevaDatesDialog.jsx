@@ -220,7 +220,7 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
         </header>
 
         <div className="vt-sd-body">
-          <ScrollArea h={290} type="auto" className="vt-sd-cal">
+          <ScrollArea h="clamp(400px, 60dvh, 680px)" type="auto" className="vt-sd-cal" style={{ flex: '0 0 auto' }}>
             <div className="vt-sd-months">
               {months.map((m) => {
                 const lead = m.day()
@@ -339,14 +339,14 @@ const CSS = `
 .vt-sd-title { font-family:Marcellus,Georgia,serif; font-size:20px; color:#F4E1A6; }
 .vt-sd-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:14px 18px 10px; display:flex; flex-direction:column; gap:12px; }
 .vt-sd-cal { border:1px solid var(--vt-line); border-radius:12px; background:var(--vt-sandal); }
-.vt-sd-months { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); gap:10px; padding:10px; }
-.vt-sd-month { background:var(--vt-surface); border:1px solid var(--vt-line); border-radius:12px; padding:8px 8px 10px; transition:box-shadow .15s ease,border-color .15s ease; }
+.vt-sd-months { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:14px; padding:14px; }
+.vt-sd-month { background:var(--vt-surface); border:1px solid var(--vt-line); border-radius:12px; padding:12px 12px 14px; transition:box-shadow .15s ease,border-color .15s ease; }
 .vt-sd-month.cur { border-color:var(--vt-accent); box-shadow:0 0 0 1px var(--vt-accent) inset; }
-.vt-sd-mtitle { font-family:Marcellus,Georgia,serif; font-size:15px; color:var(--vt-accent); text-transform:uppercase; letter-spacing:.6px; margin-bottom:4px; }
-.vt-sd-mtitle span { color:var(--mantine-color-dimmed); font-size:12px; }
-.vt-sd-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
-.vt-sd-wd { text-align:center; font-size:10px; color:var(--mantine-color-dimmed); padding:2px 0; }
-.vt-sd-day { position:relative; height:34px; border:1px solid transparent; border-radius:8px; background:transparent; color:inherit; font-size:12.5px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; gap:1px; padding:0; }
+.vt-sd-mtitle { font-family:Marcellus,Georgia,serif; font-size:18px; color:var(--vt-accent); text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px; }
+.vt-sd-mtitle span { color:var(--mantine-color-dimmed); font-size:14px; }
+.vt-sd-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.vt-sd-wd { text-align:center; font-size:12px; font-weight:600; color:var(--mantine-color-dimmed); padding:2px 0; }
+.vt-sd-day { position:relative; height:46px; border:1px solid transparent; border-radius:8px; background:transparent; color:inherit; font-size:15px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; gap:1px; padding:0; }
 .vt-sd-day:hover { background:var(--vt-gold-chip); border-color:var(--vt-line); }
 .vt-sd-day.sun { color:var(--mantine-color-kumkum-7); font-weight:700; }
 .vt-sd-day.past { opacity:.45; }

@@ -9,9 +9,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent          # the module folder
-# MD_SETTINGS lets one copy of the module run several instances (one settings file each)
-SETTINGS_FILE = Path(os.environ.get("MD_SETTINGS") or ROOT / "config" / "settings.toml")
+ROOT = Path(__file__).resolve().parent                 # backend/app/analytics: config/, secrets/ and data/ live here
+SETTINGS_FILE = ROOT / "config" / "settings.toml"
 
 
 def path_in_module(value: str) -> Path:
@@ -49,8 +48,6 @@ class Settings:
     font: str = "jakarta"
     back_url: str = "/"
     home_url: str = "/"                 # the host application's own dashboard: the "Back to ... dashboard" links
-    session_hours: int = 8
-    database_url: str = ""
     datasets_file: Path = ROOT / "config" / "datasets.json"
     dashboard_file: Path = ROOT / "config" / "dashboard.json"
     spreadsheet_id: str = ""
@@ -59,8 +56,6 @@ class Settings:
     encryption_key: Path = ROOT / "secrets" / "encryption.key"
     header_color: str = "#b45309"
     cache_minutes: int | None = None    # set on the settings page; else dashboard.json cacheMinutes
-    link_secret_file: Path = ROOT / "secrets" / "link-secret"
-    token_minutes: int = 5
     admin_roles: set[str] = field(default_factory=lambda: {"ADMIN", "SUPERADMIN"})
     transfer_roles: set[str] = field(default_factory=set)
     problems: list[str] = field(default_factory=list)     # what still stops a transfer
@@ -68,9 +63,6 @@ class Settings:
     @property
     def sheet_url(self) -> str:
         return f"https://docs.google.com/spreadsheets/d/{self.spreadsheet_id}/edit" if self.spreadsheet_id else ""
-
-    def link_secret(self) -> bytes:
-        return self.link_secret_file.read_text(encoding="ascii").strip().encode("ascii")
 
     def service_account_email(self) -> str:
         try:
@@ -108,7 +100,7 @@ def load_settings(file: Path = SETTINGS_FILE) -> Settings:
     except tomllib.TOMLDecodeError as e:
         s.problems.append(f"config/settings.toml cannot be read: {e}")
         return s
-    app, db, sheet, auth, roles = (raw.get(k, {}) for k in ("app", "database", "sheet", "auth", "roles"))
+    app, db, sheet, roles = (raw.get(k, {}) for k in ("app", "database", "sheet", "roles"))
 
     s.name = str(app.get("name", s.name))
     s.instance = str(app.get("instance", "")).strip()
@@ -121,9 +113,7 @@ def load_settings(file: Path = SETTINGS_FILE) -> Settings:
     s.font = str(app.get("font", s.font)) if app.get("font") in FONTS else s.font
     s.back_url = str(app.get("back_url", s.back_url))
     s.home_url = str(app.get("home_url", s.home_url))
-    s.session_hours = int(app.get("session_hours", s.session_hours))
 
-    s.database_url = os.environ.get("MD_DATABASE_URL") or str(db.get("url", "")).strip()
     s.datasets_file = path_in_module(str(db.get("datasets", "config/datasets.json")))
     s.dashboard_file = path_in_module(str(raw.get("dashboard", {}).get("file", "config/dashboard.json")))
 
@@ -145,16 +135,12 @@ def load_settings(file: Path = SETTINGS_FILE) -> Settings:
     if saved.get("cache_minutes", "").isdigit():
         s.cache_minutes = int(saved["cache_minutes"])
 
-    s.link_secret_file = path_in_module(str(auth.get("link_secret", "secrets/link-secret")))
-    s.token_minutes = max(1, min(30, int(auth.get("token_minutes", s.token_minutes))))
 
     s.admin_roles = {str(r).upper() for r in roles.get("admin", ["ADMIN", "SUPERADMIN"])}
     s.transfer_roles = {str(r).upper() for r in roles.get("transfer", [])}
 
     if not s.instance:
         s.problems.append("[app] instance is empty: give this application/company a short unique name.")
-    if not s.database_url:
-        s.problems.append("[database] url is empty (or set MD_DATABASE_URL).")
     if not s.datasets_file.exists():
         s.problems.append(f"{s.datasets_file.name} is missing: copy config/datasets.example.json and fill it in.")
     if not s.spreadsheet_id:
@@ -165,8 +151,6 @@ def load_settings(file: Path = SETTINGS_FILE) -> Settings:
         s.problems.append("The Google key file is not a service account key.")
     if s.encrypt and not s.encryption_key.exists():
         s.problems.append("The encryption key is missing: run  uv run python -m app.cli new-encryption-key")
-    if not s.link_secret_file.exists():
-        s.problems.append("The link secret is missing: run  uv run python -m app.cli new-link-secret")
     return s
 
 

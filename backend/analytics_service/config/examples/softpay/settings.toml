@@ -1,0 +1,36 @@
+# softpay2030 (SQL Server, ePayCES) as a worked example. Copy to config/settings.toml to use it.
+# The database login should be a read-only SQL login; the password is better set in MD_DATABASE_URL than here.
+
+[app]
+name = "Softpay 2030"
+instance = "softpay2030-ePayCES"
+host = "127.0.0.1"
+port = 8765
+base_path = "/analytics"
+theme = "light"
+palette = "amber"
+font = "jakarta"
+back_url = "/"
+session_hours = 8
+
+[database]
+url = ""   # e.g. mssql+pyodbc://readonly_user:PASSWORD@SERVER/ePayCES?driver=ODBC+Driver+17+for+SQL+Server
+datasets = "config/examples/softpay/datasets.json"
+
+[sheet]
+spreadsheet = ""        # a NEW test sheet, not the one softpay2030 already writes to
+google_key = "secrets/google-sa.json"
+encrypt = true
+encryption_key = "secrets/encryption.key"
+header_color = "#b45309"
+
+[dashboard]
+file = "config/examples/softpay/dashboard.json"
+
+[auth]
+link_secret = "secrets/link-secret"
+token_minutes = 5
+
+[roles]
+admin = ["ADMIN", "SUPERADMIN"]
+transfer = []

@@ -48,7 +48,7 @@ function SmsProviders() {
               <TextInput label="Provider" value={r.Provider || ''} onChange={(e) => set(i, 'Provider', e.currentTarget.value)} />
               <NumberInput label="Daily limit" min={0} hideControls value={r.DailyLimit ?? 0} onChange={(v) => set(i, 'DailyLimit', v)} />
               <Group align="flex-end" gap="sm" wrap="nowrap">
-                <Checkbox color="kumkum" label="Default" checked={r.Def === 'Y'} onChange={(e) => setRows((all) => all.map((x, xi) => ({ ...x, Def: xi === i && e.currentTarget.checked ? 'Y' : 'N' })))} />
+                <Checkbox color="kumkum" label="Default" checked={r.Def === 'Y'} onChange={(e) => { const vtChecked = e.currentTarget.checked; setRows((all) => all.map((x, xi) => ({ ...x, Def: xi === i && vtChecked ? 'Y' : 'N' }))) }} />
                 <ActionIcon variant="subtle" color="red" size={36} aria-label={`Remove ${r.Provider || 'provider'}`} onClick={() => setRows((all) => all.filter((_, xi) => xi !== i))}>
                   <Trash2 size={16} />
                 </ActionIcon>

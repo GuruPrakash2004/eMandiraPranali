@@ -1,0 +1,164 @@
+[
+  {
+    "tab": "employees",
+    "key": [
+      "EMPID"
+    ],
+    "sql": "SELECT {columns:dbo.MstEMP:e}, d.DPTNAME AS DEPARTMENT, g.DSGNAME AS DESIGNATION, b.BRNAME AS BRANCH, c.EMPCATNAME AS CATEGORY, CASE WHEN COUNT(*) OVER (PARTITION BY e.EMPCODE) > 1 THEN 1 ELSE 0 END AS DUP_EMPCODE_FLAG FROM dbo.MstEMP e LEFT JOIN dbo.MstDPT d ON d.DPTID = e.DPTID LEFT JOIN dbo.MstDSG g ON g.DSGID = e.DSGID LEFT JOIN dbo.MstBR b ON b.BRID = e.BRID LEFT JOIN dbo.MstEMPCAT c ON c.EMPCATID = e.EMPCATID",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.MstEMP",
+    "rules": [
+      {
+        "name": "no negative salary components",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.MstEMP WHERE BASICACTAMT < 0 OR HRAAMT < 0 OR TOTEARNAMT < 0"
+      }
+    ],
+    "secret": [
+      "AADHAARNO",
+      "PANNO",
+      "BANKNAME",
+      "ACCOUNTNO",
+      "ACCHLDRNME",
+      "BNKBRCHNME",
+      "BRCHADD",
+      "IFSCCODE",
+      "UANNO",
+      "PFNO",
+      "ESINO"
+    ],
+    "asText": [
+      "AADHAARNO",
+      "ACCOUNTNO"
+    ],
+    "notes": []
+  },
+  {
+    "tab": "payslips",
+    "key": [
+      "PAYSLIPID"
+    ],
+    "sql": "SELECT {columns:dbo.TrnHdrPAYSLIP:p}, e.EMPCODE, e.EMPNAME, d.DPTNAME AS DEPARTMENT, g.DSGNAME AS DESIGNATION, b.BRNAME AS BRANCH, CASE WHEN COUNT(*) OVER (PARTITION BY p.EMPID, p.MNTHDATE) > 1 THEN 1 ELSE 0 END AS DUP_EMP_MONTH_FLAG FROM dbo.TrnHdrPAYSLIP p LEFT JOIN dbo.MstEMP e ON e.EMPID = p.EMPID LEFT JOIN dbo.MstDPT d ON d.DPTID = e.DPTID LEFT JOIN dbo.MstDSG g ON g.DSGID = e.DSGID LEFT JOIN dbo.MstBR b ON b.BRID = e.BRID WHERE p.Cancelled = 'N'",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrPAYSLIP WHERE Cancelled = 'N'",
+    "rules": [
+      {
+        "name": "net pay = earnings - deductions (+-0.01)",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrPAYSLIP WHERE Cancelled='N' AND ABS(NETPAY-(TOTEARNAMT-TOTDEDAMT)) > 0.01"
+      },
+      {
+        "name": "no negative net pay",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrPAYSLIP WHERE Cancelled='N' AND NETPAY < 0"
+      },
+      {
+        "name": "every payslip has an employee",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrPAYSLIP p WHERE p.Cancelled='N' AND NOT EXISTS (SELECT 1 FROM dbo.MstEMP e WHERE e.EMPID = p.EMPID)"
+      }
+    ],
+    "notes": [
+      {
+        "name": "employee+month pairs with >1 payslip (flagged, kept)",
+        "sql": "SELECT COUNT_BIG(*) FROM (SELECT EMPID, MNTHDATE FROM dbo.TrnHdrPAYSLIP WHERE Cancelled='N' GROUP BY EMPID, MNTHDATE HAVING COUNT(*) > 1) x"
+      }
+    ],
+    "secret": [
+      "AADHAARNO",
+      "PANNO",
+      "BANKNAME",
+      "ACCOUNTNO",
+      "ACCHLDRNME",
+      "BNKBRCHNME",
+      "BRCHADD",
+      "IFSCCODE",
+      "UANNO",
+      "PFNO",
+      "ESINO"
+    ]
+  },
+  {
+    "tab": "attendance",
+    "key": [
+      "AttID"
+    ],
+    "sql": "SELECT a.AttID, a.AttDate, a.Empid AS EMPID, e.EMPCODE, e.EMPNAME, a.AttStatus, a.BalLeaves, a.InTime, a.OutTime, a.GraceMins FROM dbo.TrnAttEntry a LEFT JOIN dbo.MstEMP e ON e.EMPID = a.Empid",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnAttEntry",
+    "rules": [
+      {
+        "name": "one attendance row per employee per day",
+        "sql": "SELECT COUNT_BIG(*) FROM (SELECT Empid, AttDate FROM dbo.TrnAttEntry GROUP BY Empid, AttDate HAVING COUNT(*) > 1) x"
+      },
+      {
+        "name": "every row has an employee",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnAttEntry a WHERE NOT EXISTS (SELECT 1 FROM dbo.MstEMP e WHERE e.EMPID = a.Empid)"
+      }
+    ],
+    "secret": [],
+    "notes": []
+  },
+  {
+    "tab": "leaves",
+    "key": [
+      "LeaveID"
+    ],
+    "sql": "SELECT l.LeaveID, l.EmpID AS EMPID, e.EMPCODE, e.EMPNAME, l.LeaveTypeID, m.LEAVENAME, l.FromDate, l.ToDate, l.LeaveAppliedDays, l.Status, l.CreatedOn FROM dbo.TrnEmpLeave l LEFT JOIN dbo.MstEMP e ON e.EMPID = l.EmpID LEFT JOIN dbo.MstLEAVE m ON m.LEAVEID = l.LeaveTypeID",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnEmpLeave",
+    "rules": [
+      {
+        "name": "ToDate >= FromDate",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnEmpLeave WHERE ToDate < FromDate"
+      },
+      {
+        "name": "every leave has employee and leave type",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnEmpLeave l WHERE NOT EXISTS (SELECT 1 FROM dbo.MstEMP e WHERE e.EMPID=l.EmpID) OR NOT EXISTS (SELECT 1 FROM dbo.MstLEAVE m WHERE m.LEAVEID=l.LeaveTypeID)"
+      }
+    ],
+    "secret": [],
+    "notes": []
+  },
+  {
+    "tab": "payslip_leave",
+    "key": [
+      "PAYSLIPID",
+      "LEAVEID"
+    ],
+    "sql": "SELECT pl.PayslipID AS PAYSLIPID, pl.LeaveID AS LEAVEID, m.LEAVENAME, p.EMPID, p.MNTHDATE, pl.LDays, pl.AllotedDays, pl.BalanceDays FROM dbo.TrnPaySlipLeave pl INNER JOIN dbo.TrnHdrPAYSLIP p ON p.PAYSLIPID = pl.PayslipID AND p.Cancelled = 'N' LEFT JOIN dbo.MstLEAVE m ON m.LEAVEID = pl.LeaveID",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnPaySlipLeave pl WHERE EXISTS (SELECT 1 FROM dbo.TrnHdrPAYSLIP p WHERE p.PAYSLIPID = pl.PayslipID AND p.Cancelled = 'N')",
+    "rules": [],
+    "notes": [
+      {
+        "name": "rows excluded: payslip missing or cancelled",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnPaySlipLeave pl WHERE NOT EXISTS (SELECT 1 FROM dbo.TrnHdrPAYSLIP p WHERE p.PAYSLIPID = pl.PayslipID AND p.Cancelled = 'N')"
+      }
+    ],
+    "secret": []
+  },
+  {
+    "tab": "loans",
+    "key": [
+      "LOANID"
+    ],
+    "sql": "SELECT n.LOANID, n.LOANNO, n.LOANDate, n.LOANSTDATE, n.LTID, t.LTNAME AS LOAN_TYPE, n.EMPID, e.EMPCODE, e.EMPNAME, n.Cancelled, n.LOANAMT, n.NOOFINST, n.EMIAMT, n.CumRecAmt, n.BalAmt FROM dbo.TrnHdrLOAN n LEFT JOIN dbo.MstEMP e ON e.EMPID = n.EMPID LEFT JOIN dbo.MstLT t ON t.LTID = n.LTID",
+    "expectRows": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrLOAN",
+    "rules": [
+      {
+        "name": "loan balance = loan amount - recovered (+-0.01)",
+        "sql": "SELECT COUNT_BIG(*) FROM dbo.TrnHdrLOAN WHERE ABS(BalAmt - (LOANAMT - CumRecAmt)) > 0.01"
+      }
+    ],
+    "secret": [],
+    "notes": []
+  },
+  {
+    "tab": "rates_pf_esi_pt",
+    "key": [
+      "RATE_TYPE",
+      "RATE_ID",
+      "EFFECTIVE_MONTH",
+      "RANGE_FROM",
+      "RANGE_TO",
+      "BRANCH_ID"
+    ],
+    "sql": "SELECT CAST('PF' AS varchar(3)) AS RATE_TYPE, CAST(PFID AS int) AS RATE_ID, CAST(MnthDate AS date) AS EFFECTIVE_MONTH, CAST(NULL AS decimal(18,2)) AS RANGE_FROM, CAST(NULL AS decimal(18,2)) AS RANGE_TO, CAST(NULL AS decimal(18,2)) AS BRANCH_ID, CAST(EMPLOYEEPFRATE AS decimal(18,4)) AS EMPLOYEE_RATE, CAST(EMPLOYERPFRATE AS decimal(18,4)) AS EMPLOYER_RATE, CAST(PFLIMIT AS decimal(18,2)) AS WAGE_LIMIT, CAST(NULL AS decimal(18,2)) AS TAX_AMOUNT, CAST(FPFRATE AS decimal(18,4)) AS FPF_RATE, CAST(FPFLIMIT AS decimal(18,2)) AS FPF_LIMIT, CAST(AC2PER AS decimal(18,4)) AS AC2_PER, CAST(AC21PER AS decimal(18,4)) AS AC21_PER, CAST(AC22PER AS decimal(18,4)) AS AC22_PER FROM dbo.MstPF UNION ALL SELECT 'ESI', CAST(ESIID AS int), CAST(MnthDate AS date), NULL, NULL, NULL, CAST(EMPLOYEEESIRATE AS decimal(18,4)), CAST(EMPLOYERESIRATE AS decimal(18,4)), CAST(ESIRANGE AS decimal(18,2)), NULL, NULL, NULL, NULL, NULL, NULL FROM dbo.MstESI UNION ALL SELECT 'PT', NULL, CAST(MnthDate AS date), CAST(FromRange AS decimal(18,2)), CAST(ToRange AS decimal(18,2)), CAST(BRID AS decimal(18,2)), NULL, NULL, NULL, CAST(ProfTaxAmount AS decimal(18,2)), NULL, NULL, NULL, NULL, NULL FROM dbo.MstProfTax",
+    "expectRows": "SELECT (SELECT COUNT_BIG(*) FROM dbo.MstPF) + (SELECT COUNT_BIG(*) FROM dbo.MstESI) + (SELECT COUNT_BIG(*) FROM dbo.MstProfTax)",
+    "rules": [],
+    "secret": [],
+    "notes": []
+  }
+]

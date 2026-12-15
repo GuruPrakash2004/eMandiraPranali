@@ -22,10 +22,6 @@ CREATE TABLE IF NOT EXISTS runs (
     started_by TEXT,
     summary TEXT
 );
-CREATE TABLE IF NOT EXISTS used_tokens (
-    jti TEXT PRIMARY KEY,
-    expires INTEGER NOT NULL
-);
 CREATE TABLE IF NOT EXISTS pins (
     user_id TEXT PRIMARY KEY,
     salt BLOB,
@@ -218,19 +214,6 @@ def grants(user_id: str) -> set[str]:
                          (user_id, int(time.time()))).fetchall()
     return {r[0] for r in rows}
 
-
-def use_token_once(jti: str, expires: int) -> bool:
-    """False when this sign-in link was used before."""
-    with connect() as c:
-        c.execute("DELETE FROM used_tokens WHERE expires < ?", (int(time.time()),))
-        try:
-            c.execute("INSERT INTO used_tokens (jti, expires) VALUES (?, ?)", (jti, expires))
-            return True
-        except sqlite3.IntegrityError:
-            return False
-
-
-# ------------------------------------------------------------ management insights (trained model)
 
 def get_model(instance: str) -> dict | None:
     import json

@@ -12,7 +12,7 @@ from app.core.gzip_mw import SelectiveGZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import NoSuchTableError, ProgrammingError
 
-from app.api.v1 import alertify, analytics, analytics_proxy, split_payments, ask_data, acc_reports, admin_tools, party_reports, attendance, legacy_masters, doc_actions, mail_settings, master_extras, other_settings, audit, auth, bulk_update, company, db_settings, display, donations, expense, hall_booking_entry, gen_vouchers, halls, header_detail_docs, header_docs, inventory, masters, meta, panchanga, print as print_router, print_options, reports, roles, settings as settings_router, sevas, exports, trading_reports, user_manual, users, utilities, vouchers, welcome
+from app.api.v1 import alertify, analytics, split_payments, ask_data, acc_reports, admin_tools, party_reports, attendance, legacy_masters, doc_actions, mail_settings, master_extras, other_settings, audit, auth, bulk_update, company, db_settings, display, donations, expense, hall_booking_entry, gen_vouchers, halls, header_detail_docs, header_docs, inventory, masters, meta, panchanga, print as print_router, print_options, reports, roles, settings as settings_router, sevas, exports, trading_reports, user_manual, users, utilities, vouchers, welcome
 from app.core.config import get_settings
 from app.core.db import DatabaseUnavailable, get_engine, healthcheck, with_transaction
 from app.core.audit import ensure_schema
@@ -37,6 +37,11 @@ async def lifespan(app: FastAPI):
             ensure_print_prefs_schema(conn)
     except Exception as exc:  # noqa: BLE001
         print(f"[startup] DB not reachable yet ({exc}) — server is still up; fix via Database Settings.")
+    try:
+        from app.services import analytics as analytics_svc
+        analytics_svc.start_background()  # Seva Analytics: mark interrupted transfers, start the daily-transfer clock
+    except Exception as exc:  # noqa: BLE001 - analytics must never stop the app booting
+        print(f"[startup] Seva Analytics not started ({exc})")
     rpt_bridge_manager.start()  # real Crystal bridge, when RptBridge.exe exists (Windows); otherwise the configured bridge URL
     rpt_bridge_manager.warm_up()
     try:
@@ -144,7 +149,6 @@ app.include_router(alertify.router, prefix=settings.api_prefix)
 app.include_router(utilities.router, prefix=settings.api_prefix)
 app.include_router(exports.router, prefix=settings.api_prefix)
 app.include_router(analytics.router, prefix=settings.api_prefix)
-app.include_router(analytics_proxy.router)  # /analytics/* -> the sidecar, same origin (must come before the SPA catch-all below)
 
 
 @app.get("/health")

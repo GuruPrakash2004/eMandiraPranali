@@ -1,21 +1,25 @@
-"""Sign-in, API rules and a whole transfer run, with a SQLite source database and the in-memory sheet."""
+"""API rules and a whole transfer run, with a SQLite host database and the in-memory sheet.
+
+The real router is mounted on a bare app; the signed-in user is replaced by `sign_in` (roles + id), because sign-in itself
+belongs to the main app."""
 import json
-import secrets
 import sqlite3
 import time
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
-from app import store, transfer
-from app.auth import sign_token
-from app.cipher import SensitiveCipher
-from app.config import Settings
+from app.analytics import store, transfer
+from app.analytics.cipher import SensitiveCipher
+from app.analytics.config import Settings
+from app.api.v1 import analytics as api
+from app.services import analytics as svc
 
-from tests.fakes import FakeStore
+from tests.analytics.fakes import FakeStore
 
-SECRET = b"test-link-secret-0123456789"
-HDR = {"X-MD-Request": "1"}
+HDR = {}          # the main app's own login/CSRF rules apply now; kept so the tests read the same
 
 
 @pytest.fixture()
@@ -49,106 +53,43 @@ def env(tmp_path, monkeypatch):
     ]), encoding="utf-8")
     key = tmp_path / "encryption.key"
     SensitiveCipher.create_key_file(key)
-    (tmp_path / "link-secret").write_text(SECRET.decode(), encoding="ascii")
     (tmp_path / "google-sa.json").write_text('{"client_email": "robot@test.iam.gserviceaccount.com"}', encoding="utf-8")
-    s = Settings(name="Test App", instance="test-1", database_url=f"sqlite:///{db}", datasets_file=tmp_path / "datasets.json",
-                 spreadsheet_id="x" * 40, encryption_key=key, link_secret_file=tmp_path / "link-secret",
+    s = Settings(name="Test App", instance="test-1", datasets_file=tmp_path / "datasets.json",
+                 spreadsheet_id="x" * 40, encryption_key=key,
                  google_key=tmp_path / "google-sa.json", dashboard_file=tmp_path / "dashboard.json")
     sheet = FakeStore()
     sheet.tabs["Sheet1"] = []
-    monkeypatch.setattr("app.sheets.GoogleSheetStore", lambda *a, **k: sheet)
-    from app.main import create_app
-    client = TestClient(create_app(s, reload_settings=lambda: s))
-    return s, client, sheet
+    monkeypatch.setattr("app.analytics.sheets.GoogleSheetStore", lambda *a, **k: sheet)
+    host = create_engine(f"sqlite:///{db}")
+    monkeypatch.setattr(transfer, "get_engine", lambda: host)       # the host database the transfer reads
+    monkeypatch.setattr(svc, "fresh_settings", lambda: s)
+    app = FastAPI()
+    app.state.user = svc.AUser("u1", "Test User", {"ADMIN"})
+    app.dependency_overrides[api.auser] = lambda: app.state.user
+    app.include_router(api.router, prefix="/api/v1")
+    return s, TestClient(app), sheet
 
 
-def link(roles, sub="u1", **extra):
-    payload = {"sub": sub, "name": "Test User", "roles": roles, "exp": int(time.time()) + 120, "jti": secrets.token_hex(16), **extra}
-    return sign_token(payload, SECRET)
-
-
-def sign_in(client, roles=("ADMIN",)):
-    r = client.get("/analytics/auth", params={"t": link(list(roles)), "next": "/analytics/transfer"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/analytics/transfer"
-    return r
+def sign_in(client, roles=("ADMIN",), sub="u1"):
+    """Who the next requests come from (the main app's login is not under test here)."""
+    client.app.state.user = svc.AUser(sub, "Test User", {r.upper() for r in roles})
 
 
 def wait(client):
     for _ in range(200):
-        job = client.post("/analytics/api/transfer/progress", headers=HDR).json()
+        job = client.post("/api/v1/analytics/transfer/progress").json()
         if job and job["Status"] != "running":
             return job
         time.sleep(0.05)
     raise AssertionError("transfer did not finish")
 
 
-# ------------------------------------------------------------ sign-in
-
-def test_link_signs_in_once(env):
-    _, client, _ = env
-    t = link(["ADMIN"])
-    assert client.get("/analytics/auth", params={"t": t}, follow_redirects=False).status_code == 303
-    again = client.get("/analytics/auth", params={"t": t}, follow_redirects=False)
-    assert again.status_code == 401 and b"already used" in again.content
-
-
-def test_bad_expired_and_long_links_are_refused(env):
-    _, client, _ = env
-    good = link(["ADMIN"])
-    bad_sig = good[:-2] + ("AA" if not good.endswith("AA") else "BB")
-    assert client.get("/analytics/auth", params={"t": bad_sig}).status_code == 401
-    expired = sign_token({"sub": "u", "roles": [], "exp": int(time.time()) - 5, "jti": secrets.token_hex(16)}, SECRET)
-    assert b"expired" in client.get("/analytics/auth", params={"t": expired}).content
-    too_long = sign_token({"sub": "u", "roles": [], "exp": int(time.time()) + 3600, "jti": secrets.token_hex(16)}, SECRET)
-    assert b"too long" in client.get("/analytics/auth", params={"t": too_long}).content
-    wrong_key = sign_token({"sub": "u", "roles": [], "exp": int(time.time()) + 60, "jti": secrets.token_hex(16)}, b"other")
-    assert client.get("/analytics/auth", params={"t": wrong_key}).status_code == 401
-
-
-def test_next_cannot_leave_the_module(env):
-    _, client, _ = env
-    for bad in ("https://evil.example/", "//evil.example/x", "/analytics/..//evil", "/other/page"):
-        r = client.get("/analytics/auth", params={"t": link(["ADMIN"]), "next": bad}, follow_redirects=False)
-        assert r.headers["location"] == "/analytics/"
-
-
-def test_pages_need_sign_in(env):
-    _, client, _ = env
-    r = client.get("/analytics/transfer")
-    assert b"Open this page from" in r.content
-    assert client.post("/analytics/api/transfer/state", headers=HDR).status_code == 401
-
-
-def test_post_without_module_header_is_refused(env):
-    _, client, _ = env
-    sign_in(client)
-    assert client.post("/analytics/api/transfer/state").status_code == 403
-
-
 def test_non_admin_cannot_transfer(env):
     _, client, _ = env
     sign_in(client, roles=("EMPLOYEE",))
-    assert client.post("/analytics/api/transfer/state", headers=HDR).json()["Error_"]
-    r = client.post("/analytics/api/transfer/start", headers=HDR, json={"force": False, "checkOnly": False}).json()
+    assert client.post("/api/v1/analytics/transfer/state").json()["Error_"]
+    r = client.post("/api/v1/analytics/transfer/start", json={"force": False, "checkOnly": False}).json()
     assert r["Ok"] is False
-
-
-def test_theme_from_link_is_used_and_cleaned(env):
-    _, client, _ = env
-    t = link(["ADMIN"], theme={"mode": "dark", "palette": "emerald", "font": "<script>"})
-    client.get("/analytics/auth", params={"t": t}, follow_redirects=False)
-    page = client.get("/analytics/transfer").text
-    assert 'data-theme="dark"' in page and 'data-palette="emerald"' in page and "<script>\"" not in page
-    assert 'data-font="jakarta"' in page
-    assert "Content-Security-Policy" in client.get("/analytics/transfer").headers
-
-
-def test_static_files_cannot_escape(env):
-    _, client, _ = env
-    js = client.get("/analytics/static/transfer.js")
-    assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
-    assert client.get("/analytics/static/..%2Fconfig%2Fsettings.example.toml").status_code == 404
-    assert client.get("/analytics/static/transfer.html").status_code == 404
 
 
 # ------------------------------------------------------------ a whole run
@@ -156,7 +97,7 @@ def test_static_files_cannot_escape(env):
 def test_check_data_sends_nothing(env):
     _, client, sheet = env
     sign_in(client)
-    assert client.post("/analytics/api/transfer/start", headers=HDR, json={"checkOnly": True}).json()["Ok"]
+    assert client.post("/api/v1/analytics/transfer/start", json={"checkOnly": True}).json()["Ok"]
     job = wait(client)
     assert job["CheckOnly"] and job["Ok"] and "Nothing was sent" in job["Message"]
     assert list(sheet.tabs) == ["Sheet1"]
@@ -167,7 +108,7 @@ def test_check_data_sends_nothing(env):
 def test_transfer_then_rerun(env):
     s, client, sheet = env
     sign_in(client)
-    assert client.post("/analytics/api/transfer/start", headers=HDR, json={}).json()["Ok"]
+    assert client.post("/api/v1/analytics/transfer/start", json={}).json()["Ok"]
     job = wait(client)
     assert job["Ok"], job["Message"]
     assert "Sheet1" not in sheet.tabs                        # the empty default tab is removed
@@ -181,10 +122,10 @@ def test_transfer_then_rerun(env):
     orders = next(r for r in job["Results"] if r["Tab"] == "orders")
     assert any("big orders" in w for w in orders["Warnings"])
 
-    state = client.post("/analytics/api/transfer/state", headers=HDR).json()
+    state = client.post("/api/v1/analytics/transfer/state").json()
     assert state["SheetUrl"].endswith("/edit") and "(passed)" in state["LastRun"]
 
-    assert client.post("/analytics/api/transfer/start", headers=HDR, json={}).json()["Ok"]
+    assert client.post("/api/v1/analytics/transfer/start", json={}).json()["Ok"]
     again = wait(client)
     assert again["Ok"] and all(r["Mode"] == "unchanged" for r in again["Results"] if not r["Skipped"])
 
@@ -193,7 +134,7 @@ def test_sheet_of_another_instance_is_refused(env):
     _, client, sheet = env
     sheet.tabs["_meta"] = [["instance", "someone-else"]]
     sign_in(client)
-    client.post("/analytics/api/transfer/start", headers=HDR, json={})
+    client.post("/api/v1/analytics/transfer/start", json={})
     job = wait(client)
     assert not job["Ok"] and "someone-else" in job["Message"]
     assert "customers" not in sheet.tabs

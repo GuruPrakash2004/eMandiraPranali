@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AppShell, Burger, Collapse, Group, NavLink, Text, Menu, Avatar, Badge, Stack, ActionIcon, Tooltip, UnstyledButton } from '@mantine/core'
-import { CalendarDays, Sparkles, Keyboard, Building2, SlidersHorizontal, Calculator, ChevronDown, Database, FileText, Hammer, LayoutDashboard, LayoutGrid, LogOut, Package, Receipt, Search, Star, Wallet, Wrench, X } from 'lucide-react'
+import { BarChart3, CalendarDays, Sparkles, Keyboard, Building2, SlidersHorizontal, Calculator, ChevronDown, Database, FileText, Hammer, LayoutDashboard, LayoutGrid, LogOut, Package, Receipt, Search, Star, Wallet, Wrench, X } from 'lucide-react'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
 import useFavourites from '../hooks/useFavourites'
 import { Suspense } from 'react'
@@ -274,6 +274,13 @@ export default function AppShellLayout() {
   const mainRef = useRef(null)
   useEffect(() => registerTab(location.pathname + location.search), [location.pathname, location.search]) // each tab names itself after its screen (lib/tabs.js)
 
+  // Every new screen (route or ?tab= switch) opens at its TOP. The scroll box (.vt-app-main) is the same element across
+  // pages, so it would otherwise keep the previous page's scroll position. Runs before paint, so the user never sees it.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0
+    window.scrollTo(0, 0)
+  }, [location.pathname, location.search])
+
   // Every screen starts with the cursor already in its first field — no
   // page has to wire this itself, see useAutoFocusFirstField.js.
   useAutoFocusFirstField(mainRef, [location.pathname, location.search]) // search: a ?tab= switch is a new screen too
@@ -303,7 +310,9 @@ export default function AppShellLayout() {
   // The catalog reports (Complete Day, Detailed Collection, Seva Issue, Kanike...) are reached from the Subsidiary Reports
   // page itself, so the sidebar lists only the real menu entries.
   useEffect(() => {
-    setMenu((menuRows || []).filter((m) => !ADMIN_DUPLICATES.has(m.caption)))
+    // Display-only rename: the DB caption stays (the old EXE shows it); routing for this row is by form_key, not caption.
+    const shown = (m) => (String(m.caption || '').trim().toLowerCase() === 'company master' ? { ...m, caption: 'Temple Head Name' } : m)
+    setMenu((menuRows || []).filter((m) => !ADMIN_DUPLICATES.has(m.caption)).map(shown))
   }, [menuRows])
 
   // "/" jumps to the header search, unless the user is actually typing somewhere (a real
@@ -567,6 +576,7 @@ export default function AppShellLayout() {
         {rail ? (
           <div className="vt-side-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '0.75rem 0.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <RailLink to="/" label="Dashboard" icon={LayoutDashboard} active={location.pathname === '/'} />
+            <RailLink to="/analytics-hub" label="Analytical Dashboard" icon={BarChart3} active={location.pathname === '/analytics-hub'} />
             <div className="vt-rail-sep" />
             <RailGroup label="Favourites" icon={Star} active={validFavs.some((f) => isCurrentPath(f.to))}>
               {validFavs.length === 0 && <Menu.Label>Pin screens from the full menu</Menu.Label>}
@@ -600,6 +610,7 @@ export default function AppShellLayout() {
             {/* Dashboard isn't a MstMenu row in the legacy app, so it sits outside the metadata tree (Reports is a normal menu group below). */}
             <div style={{ marginBottom: 8 }}>
               <NavLink component={Link} to="/" label="Dashboard" active={location.pathname === '/'} leftSection={<LayoutDashboard size={17} />} />
+              <NavLink component={Link} to="/analytics-hub" label="Analytical Dashboard" active={location.pathname === '/analytics-hub'} leftSection={<BarChart3 size={17} />} />
             </div>
 
             {/* Favourites: screens the user pinned with the star on any row below (saved per user, in this browser). */}

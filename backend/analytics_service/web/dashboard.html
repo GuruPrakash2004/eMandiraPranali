@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="{{THEME}}" data-palette="{{PALETTE}}" data-font="{{FONT}}" data-embed="{{EMBED}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="{{BASE}}/static/theme-sync.js"></script>
+<title>{{TITLE}} - {{APP}}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="{{BASE}}/static/theme.css">
+<link rel="stylesheet" href="{{BASE}}/static/dashboard.themed.css">
+<link rel="stylesheet" href="{{BASE}}/static/dashboard-page.css">
+<link rel="stylesheet" href="{{BASE}}/static/emandira.css">
+</head>
+<body data-base="{{BASE}}">
+<div class="an-wrap md-page" id="anRoot">
+    <div id="anApprovals" hidden></div>
+    <header class="md-bar">
+        <a class="md-brand" href="{{HOME}}" target="_top" title="{{APP}}"><img class="md-logo md-logo-light" src="{{BASE}}/static/brand-lockup.png" alt="{{APP}}"><img class="md-logo md-logo-dark" src="{{BASE}}/static/brand-lockup-dark.png" alt=""></a>
+        <a class="md-home" href="{{HOME}}" target="_top">&larr; Back to {{APP}} dashboard</a>
+        <span class="md-user">{{USER}}</span>
+        <a class="an-btn" href="{{BASE}}/transfer" {{TRANSFER_HIDDEN}}>Transfer to Google Sheets</a>
+        <a class="an-btn" href="{{BASE}}/settings" {{SETTINGS_HIDDEN}}>Settings</a>
+    </header>
+    <div class="an-views" id="anViews" role="tablist"></div>
+    <!-- one row of filters above everything they apply to (same look as softpay; the filters come from dashboard.json) -->
+    <div class="an-filters" id="anFilters" hidden>
+        <div class="md-filterlist" id="anFilterList"></div>
+        <button type="button" class="an-btn" id="anRefresh" hidden title="Read the Google Sheet again now">Refresh</button>
+    </div>
+    <nav class="an-crumbs" id="anCrumbs" aria-label="Where you are"></nav>
+    <div class="an-head">
+        <div class="an-headtext">
+            <div class="an-title" id="anTitle">Loading...</div>
+            <div class="an-sub" id="anSub"></div>
+        </div>
+        <div class="an-asof" id="anAsOf"></div>
+    </div>
+    <div id="anMessages" aria-live="polite"></div>
+    <div id="anBody"></div>
+    <div class="an-tip" id="anTip" role="tooltip" hidden></div>
+</div>
+<script src="{{BASE}}/static/wheel.js"></script>
+<script src="{{BASE}}/static/looks.js"></script>
+<script src="{{BASE}}/static/pin.js"></script>
+<script src="{{BASE}}/static/requests.js"></script>
+<script src="{{BASE}}/static/dashboard.js"></script>
+</body>
+</html>

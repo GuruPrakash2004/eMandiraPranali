@@ -1,0 +1,14 @@
+secrets/*
+!secrets/README.md
+data/
+config/settings.toml
+config/datasets.json
+config/dashboard.json
+.venv/
+__pycache__/
+.pytest_cache/
+
+# service-account keys, wherever they are saved
+google-sa*.json
+*-sheets-*.json
+config/settings.*.toml
