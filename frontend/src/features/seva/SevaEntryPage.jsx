@@ -283,9 +283,9 @@ export default function SevaEntryPage() {
     setDaysText('')
     setDaysTextFor('')
     setAttempted(false)
-    // legacy AddProc: clearFlds() blanks every field, then only the Designer defaults are applied (resetKey below);
-    // the one value carried over is the Sannidhi
-    setValues((cur) => (cur.SANNIDHIID ? { SANNIDHIID: cur.SANNIDHIID } : {}))
+    // clearFlds(): blank every field, then only the Designer defaults are applied (resetKey below) —
+    // the previously picked Sannidhi must not carry over to the next entry
+    setValues({})
     setExtraSevas([])
     setSiblings([])
     setBatch([])
@@ -364,11 +364,9 @@ export default function SevaEntryPage() {
       notifications.show({ message: 'Save or cancel the edit first', color: 'yellow' })
       return false
     }
-    // no saved seva has it: a NEW entry takes this number, and the ones after it continue from it (500, 501, 502 ...)
-    if (viewId || idle) startNew()
-    setBillSeq(Number(n))
-    notifications.show({ message: `This entry will be saved as number ${Number(n)}; the next ones continue from it`, color: 'teal' })
-    return true
+    // no saved seva has that number: say so and leave it to the user to press New and enter it themselves — never create one silently
+    notifications.show({ message: `Seva number ${Number(n)} does not exist. Press New to start a fresh entry.`, color: 'red' })
+    return false
   }
   // Copy From (shown only when UtlTransactions.AllowCopyFrom = 'Y'): the chosen saved seva's details and dates become a new entry
   async function copyFrom(id) {
@@ -524,6 +522,7 @@ export default function SevaEntryPage() {
           viewNo={viewId ? viewNo : ''}
           onGoto={editing ? undefined : gotoNo}
           seqOverride={!viewId ? billSeq : null}
+          enabled={!idle}
           date={docDate}
           onDate={setDocDate}
           dateDisabled={readOnly || !rules.edit_doc_date}
