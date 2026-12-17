@@ -23,6 +23,7 @@ class DonationCreateRequest(BaseModel):
     fields: dict  # Header / Footer Designer fields keyed by FldCode
     lines: list[dict]  # Detail Designer fields keyed by FldCode, one dict per line
     split_payments: list[SplitPartIn] | None = None  # the receipt paid in parts by different modes (new table WebSplitPayment)
+    bill_seq: int | None = None  # number typed in the bill-number box (create only)
 
 
 class CancelRequest(BaseModel):
@@ -63,7 +64,7 @@ def create_donation(
     fy: FinancialYear = Depends(get_user_fy),
     user: CurrentUser = Depends(require_right(donation_service.DOC_ID, RIGHT_ADD)),
 ):
-    data = donation_service.DonationInput(prefix=body.prefix, doc_date=body.doc_date, fields=body.fields, lines=body.lines, split=to_parts(body.split_payments))
+    data = donation_service.DonationInput(prefix=body.prefix, doc_date=body.doc_date, fields=body.fields, lines=body.lines, split=to_parts(body.split_payments), bill_seq=body.bill_seq)
     with with_transaction() as conn:
         return donation_service.create(conn, data=data, fy=fy, user_code=user.user_code)
 

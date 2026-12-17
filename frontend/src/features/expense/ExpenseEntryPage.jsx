@@ -10,7 +10,7 @@ import * as expenseApi from '../../api/endpoints/expense'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import usePrintFormats from '../../hooks/usePrintFormats'
 import PrintPickerModal from '../../components/PrintPickerModal'
-import { handleAfterSave, pickFormat } from '../../lib/printing'
+import { handleAfterSave, pickFormat, printByClick } from '../../lib/printing'
 import DocFieldsForm, { docFieldErrors } from '../../components/DocFieldsForm'
 import DocDetailGrid, { blankLine, detailErrors } from '../../components/DocDetailGrid'
 import DocNavBar from '../../components/ui/DocNavBar'
@@ -205,7 +205,7 @@ export default function ExpenseEntryPage() {
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => lastSaved && setPrintFor(lastSaved.exp_id),
+    onPrint: () => lastSaved && printByClick({ docId: DOC_ID, recordId: lastSaved.exp_id, openDialog: setPrintFor }),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 
@@ -257,7 +257,7 @@ export default function ExpenseEntryPage() {
               onSave={() => onSave('save')}
               hideActions // Save lives in the ribbon below (no separate Save & Print)
             />
-            {lastSaved && <SavedPanel lines={[`Expense ${lastSaved.exp_no}`]} onPrint={() => setPrintFor(lastSaved.exp_id)} />}
+            {lastSaved && <SavedPanel lines={[`Expense ${lastSaved.exp_no}`]} onPrint={() => printByClick({ docId: DOC_ID, recordId: lastSaved.exp_id, openDialog: setPrintFor })} />}
             <RecentCard
               docId={DOC_ID}
               title="Recent expenses"

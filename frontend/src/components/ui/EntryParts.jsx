@@ -130,7 +130,7 @@ export function SummaryCard({ rows = [], totalLabel = 'Total', total, words, war
       {/* Screens that print get two explicit buttons: Alt+S saves only, F10 saves and prints straight away (shown in the tooltip). */}
       {hideActions ? null : onSavePrint ? (
         <Group gap={8} mt={compact ? 6 : 'sm'} wrap="nowrap" grow>
-          <Button size={compact ? 'compact-sm' : 'sm'} px="xs" color="gold" c="#2B0909" leftSection={<Save size={16} />} loading={saving} disabled={saveDisabled} onClick={onSave} aria-keyshortcuts="Alt+S" title="Save only, nothing is printed (Alt+S)">
+          <Button size={compact ? 'compact-sm' : 'sm'} px="xs" color="gold" c="#2B0909" leftSection={<Save size={16} />} loading={saving} disabled={saveDisabled} onClick={onSave} aria-keyshortcuts="Alt+S" title="Save (Alt+S). Printing after save follows the print option: Print straight away or Direct Print prints, Show preview opens the preview">
             Save
           </Button>
           <Button size={compact ? 'compact-sm' : 'sm'} px="xs" variant="outline" color="gold" leftSection={<Printer size={16} />} disabled={saving || saveDisabled} onClick={onSavePrint} aria-keyshortcuts="F10" title="Save and print straight away, no dialog (F10)">

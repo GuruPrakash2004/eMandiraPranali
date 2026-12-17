@@ -18,7 +18,7 @@ import * as mastersApi from '../../api/endpoints/masters'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import ExtraSevas from './ExtraSevas'
 import PrintPickerModal from '../../components/PrintPickerModal'
-import { handleAfterSave, loadFormats, pickFormat, printErrorMessage, printNow, rememberFormat } from '../../lib/printing'
+import { handleAfterSave, loadFormats, pickFormat, printErrorMessage, printNow, rememberFormat, printByClick } from '../../lib/printing'
 import SplitPaymentPanel, { refRequiredModes, splitError, splitFromSaved, splitPayload } from '../../components/ui/SplitPaymentPanel'
 import DocFieldsForm, { docFieldErrors } from '../../components/DocFieldsForm'
 import CopyFromDialog from '../../components/ui/CopyFromDialog'
@@ -86,6 +86,7 @@ export default function SevaEntryPage() {
   const [daysTextFor, setDaysTextFor] = useState('')
   const [viewMonth, setViewMonth] = useState(new Date())
   const [viewNo, setViewNo] = useState('')
+  const [billSeq, setBillSeq] = useState(null) // number typed in the bill-number box for the NEW entry (later bills continue from it)
   const [printFor, setPrintFor] = useState(null)
   const [printRest, setPrintRest] = useState([]) // the other bills of the entry, shown and printed together with `printFor` in one preview
   const [printOption, setPrintOption] = useState(null) // the Options-menu format the preview should open on (null = the user's last / the default)
@@ -109,7 +110,7 @@ export default function SevaEntryPage() {
   const [splitParts, setSplitParts] = useState([])
   // The Designer's own mandatory rules, evaluated against what is on screen (the single-payment fields are not asked while the bill is split).
   const errors = docFieldErrors(fields, values, splitOn ? SPLIT_PAY_CODES : [])
-  if (has('KNAME') && !String(values.KNAME || '').trim()) errors.KNAME = errors.KNAME || 'Name should not be blank'
+  // Name is mandatory only when the Designer (UtlDocDsgrFlds) says so - docFieldErrors above already applies that rule
   const extraBad = extraSevas.find((s) => !(s.rate > 0))
   const firstError = Object.values(errors)[0] || (dates.length === 0 ? 'Add at least one seva date' : null) || (extraBad ? `${extraBad.label}: ${extraBad.rate === null ? 'the rate is still loading' : 'no rate is set for this seva'}` : null)
   const canSave = !firstError
@@ -118,8 +119,8 @@ export default function SevaEntryPage() {
   // The bill no the next save will get, shown while the form is being filled (nothing is reserved; the save returns the real one).
   const { data: nextNo } = useQuery({
     queryKey: ['seva-next-no', values.SANNIDHIID || 0],
-    queryFn: () => sevaApi.nextSevaNo(values.SANNIDHIID),
-    enabled: !viewId && Boolean(values.SANNIDHIID),
+    queryFn: () => sevaApi.nextSevaNo(values.SANNIDHIID || 0),
+    enabled: !viewId,
     staleTime: 0,
   })
 
@@ -270,6 +271,7 @@ export default function SevaEntryPage() {
     }
   }
   function startNew() {
+    setBillSeq(null)
     setIdle(false)
     setViewId(null)
     setEditing(false)
@@ -347,6 +349,27 @@ export default function SevaEntryPage() {
     const rows = await sevaApi.listSevas({ search: q, top: 30, days: 0 })
     return rows.map((r) => ({ id: r.SEVAID, label: r.PrintSEVANO || r.SEVANO, sub: `${r.KNAME || ''} ${r.MOBNUM || ''}`.trim() }))
   }
+  // "Go to no." beside the bill number: the ending number typed (e.g. 13) opens the matching saved seva (latest series first)
+  async function gotoNo(n, pfx) {
+    const rows = await sevaApi.listSevas({ search: String(n).padStart(5, '0'), top: 50 })
+    const same = rows.filter((r) => parseInt(String(r.SEVANO || '').slice(-5), 10) === Number(n))
+    // the bill with that number in the series on screen (Seva: the chosen Sannidhi's prefix); any series if the prefix is unknown
+    const hit = same.find((r) => pfx == null || String(r.SEVANO).slice(2, -5) === String(pfx)) || (pfx == null ? same[0] : null)
+    if (hit) {
+      if (editing) return false // never swap a record that is being edited
+      await viewRecord(hit.SEVAID)
+      return true
+    }
+    if (editing) {
+      notifications.show({ message: 'Save or cancel the edit first', color: 'yellow' })
+      return false
+    }
+    // no saved seva has it: a NEW entry takes this number, and the ones after it continue from it (500, 501, 502 ...)
+    if (viewId || idle) startNew()
+    setBillSeq(Number(n))
+    notifications.show({ message: `This entry will be saved as number ${Number(n)}; the next ones continue from it`, color: 'teal' })
+    return true
+  }
   // Copy From (shown only when UtlTransactions.AllowCopyFrom = 'Y'): the chosen saved seva's details and dates become a new entry
   async function copyFrom(id) {
     try {
@@ -380,7 +403,7 @@ export default function SevaEntryPage() {
     }
     setSaving(true)
     try {
-      const body = { fields: fieldsPayload(), dates, doc_date: isoDate(docDate), regular, ...(effRate > 0 ? { rate: effRate } : {}), ...(amountTyped ? { amount: mainAmount } : {}), days_text: daysTextFor === JSON.stringify(dates.map((d) => d.perform_date)) ? daysText : '', ...(!editing && extraSevas.length ? { extra_seva_ids: extraSevas.map((s) => s.id) } : {}), ...(splitOn ? { split_payments: splitPayload(splitParts) } : {}) }
+      const body = { fields: fieldsPayload(), dates, doc_date: isoDate(docDate), regular, ...(!editing && !viewId && billSeq ? { bill_seq: billSeq } : {}), ...(effRate > 0 ? { rate: effRate } : {}), ...(amountTyped ? { amount: mainAmount } : {}), days_text: daysTextFor === JSON.stringify(dates.map((d) => d.perform_date)) ? daysText : '', ...(!editing && extraSevas.length ? { extra_seva_ids: extraSevas.map((s) => s.id) } : {}), ...(splitOn ? { split_payments: splitPayload(splitParts) } : {}) }
       if (editing && viewId) {
         const done = await sevaApi.updateSeva(viewId, body)
         setLastSaved(done)
@@ -393,6 +416,7 @@ export default function SevaEntryPage() {
         return
       }
       const res = await sevaApi.createSeva(body)
+      setBillSeq(null)
       const bills = res.bills || null // several sevas: one bill each
       // several bills: the first one is the Seva chosen on the form (the extras follow it), so that is the one kept on screen
       const result = bills ? bills[0] : res
@@ -456,7 +480,7 @@ export default function SevaEntryPage() {
     onSave: () => !idle && (!viewId || editing) && onSave('auto'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && openPrint(batch.length > 1 ? batch.map((b) => b.seva_id) : [lastSaved.seva_id])),
+    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && (batch.length > 1 ? openPrint(batch.map((b) => b.seva_id)) : printByClick({ docId: DOC_ID, recordId: lastSaved.seva_id, openDialog: setPrintFor }))),
     onDirectPrint: async () => {
       if (!viewId) return !idle && onSave('auto')
       directPrint(viewId)
@@ -496,9 +520,10 @@ export default function SevaEntryPage() {
         <DocNoDate
           docId={DOC_ID}
           queryExtra={String(values.SANNIDHIID || 0)}
-          enabled={Boolean(values.SANNIDHIID)}
-          fetchNo={() => sevaApi.nextSevaNo(values.SANNIDHIID).then((r) => ({ short_form: 'SEVA', prefix: String(r.seva_no).slice(2, -5), seq: parseInt(String(r.seva_no).slice(-5), 10) || 0, print_no: r.print_no || r.seva_no }))}
+          fetchNo={() => sevaApi.nextSevaNo(values.SANNIDHIID || 0).then((r) => ({ short_form: 'SEVA', prefix: String(r.seva_no).slice(2, -5), seq: parseInt(String(r.seva_no).slice(-5), 10) || 0, print_no: r.print_no || r.seva_no }))}
           viewNo={viewId ? viewNo : ''}
+          onGoto={editing ? undefined : gotoNo}
+          seqOverride={!viewId ? billSeq : null}
           date={docDate}
           onDate={setDocDate}
           dateDisabled={readOnly || !rules.edit_doc_date}
@@ -538,22 +563,43 @@ export default function SevaEntryPage() {
                 onMain={(m) => setValues((cur) => ({ ...cur, PAYMENT: m.mode, REFNO: m.ref_no || '', ...(String(m.mode).toUpperCase() === 'CHEQUE' ? { CHQNO: m.ref_no || '', CHQDATE: m.chq_date || '' } : {}) }))}
               />
               <Checkbox mt="md" label="Regular Devotee" color="kumkum" styles={{ input: { border: '2px solid var(--vt-badge-ink)', cursor: 'pointer' }, label: { fontWeight: 600, cursor: 'pointer' } }} checked={regular} disabled={readOnly} onChange={(e) => setRegular(e.currentTarget.checked)} />
-              {!viewId && (
+              {!readOnly && (
                 <Group gap="sm" align="flex-end" wrap="wrap" mt="md">
-                  <Button variant="light" color="kumkum" leftSection={<Users size={16} />} onClick={() => setGroupOpen(true)}>
-                    Group Seva
-                  </Button>
-                  <Button variant="light" color="kumkum" leftSection={<Search size={16} />} onClick={() => setPickOpen(true)}>
-                    Select Sevakartharu
-                  </Button>
-                  {rules.allow_copy_from && (
-                    <Button variant="light" color="kumkum" leftSection={<Copy size={16} />} onClick={() => setCopyOpen(true)}>
-                      Copy From
-                    </Button>
+                  {values.SVAID && (
+                    <>
+                      <TextInput
+                        label="Rate"
+                        w={120}
+                        readOnly={Number(rate) > 0}
+                        value={effRate ? String(effRate) : ''}
+                        onChange={(e) => setRateEdit({ svaid: Number(values.SVAID), value: e.currentTarget.value.replace(/[^0-9.]/g, '') })}
+                        description={Number(rate) > 0 ? 'Seva price' : 'Open rate: enter'}
+                        styles={{ input: { fontWeight: 600 } }}
+                      />
+                      <TextInput label="Amount" w={120} readOnly value={mainAmount ? String(mainAmount) : ''} description={`${dates.length} date${dates.length === 1 ? '' : 's'} x rate`} styles={{ input: { fontWeight: 600 } }} />
+                    </>
                   )}
-                  <Text size="xs" c="dimmed">
-                    F6 loads the last entry
-                  </Text>
+                  <Button leftSection={<CalendarRange size={16} />} variant="light" color="kumkum" onClick={() => setRangeOpen(true)} title="Dates Selection">
+                    {datesPicked ? `Dates selection (${dates.length})` : 'Dates selection'}
+                  </Button>
+                  {!viewId && (
+                    <>
+                      <Button variant="light" color="kumkum" leftSection={<Users size={16} />} onClick={() => setGroupOpen(true)}>
+                        Group Seva
+                      </Button>
+                      <Button variant="light" color="kumkum" leftSection={<Search size={16} />} onClick={() => setPickOpen(true)}>
+                        Select Sevakartharu
+                      </Button>
+                      {rules.allow_copy_from && (
+                        <Button variant="light" color="kumkum" leftSection={<Copy size={16} />} onClick={() => setCopyOpen(true)}>
+                          Copy From
+                        </Button>
+                      )}
+                      <Text size="xs" c="dimmed">
+                        F6 loads the last entry
+                      </Text>
+                    </>
+                  )}
                 </Group>
               )}
             </Card>
@@ -573,45 +619,13 @@ export default function SevaEntryPage() {
               />
             )}
 
+            {(datesPicked || viewId) && dates.length > 0 && (
             <Card withBorder p="lg">
               <Group justify="space-between" align="flex-end" mb="md" wrap="wrap">
                 <div>
                   <Title order={4} mb={2}>Seva dates</Title>
-                  <Text size="xs" c="dimmed">Today is used unless you choose dates with Dates selection. The total is the Seva's rate x number of dates.</Text>
+                  <Text size="xs" c="dimmed">The total is the Seva's rate x number of dates.</Text>
                 </div>
-                {!readOnly && (
-                  <Group align="flex-end" gap="xs">
-                    {values.SVAID && (
-                      <NumberInput
-                        label="Rate"
-                        w={130}
-                        min={0}
-                        decimalScale={2}
-                        hideControls
-                        value={effRate || ''}
-                        onChange={(v) => setRateEdit({ svaid: Number(values.SVAID), value: v === '' ? '' : String(v) })}
-                        description={Number(rate) > 0 ? `Seva price ${formatINR(rate)}` : 'Open rate: enter the amount'}
-                        error={effRate > 0 && effRate * Math.max(dates.length, 1) < Number(rate) ? 'Below the Seva price' : undefined}
-                      />
-                    )}
-                    {values.SVAID && (
-                      <NumberInput
-                        label="Amount"
-                        w={130}
-                        min={0}
-                        decimalScale={2}
-                        hideControls
-                        value={mainAmount || ''}
-                        onChange={(v) => setAmountEdit({ svaid: Number(values.SVAID), days: dates.length, rate: effRate, value: v === '' ? '' : String(v) })}
-                        description={`${dates.length} date${dates.length === 1 ? '' : 's'} x rate`}
-                        error={mainAmount > 0 && mainAmount < Number(rate) ? 'Below the Seva price' : undefined}
-                      />
-                    )}
-                    <Button leftSection={<CalendarRange size={16} />} variant="light" color="kumkum" onClick={() => setRangeOpen(true)} title="Dates Selection">
-                      Dates selection
-                    </Button>
-                  </Group>
-                )}
               </Group>
               {dates.length === 0 ? (
                 <EmptyState icon={CalendarPlus} title="No dates yet" hint="Press Dates selection to choose them; if you pick none, today is used." />
@@ -672,6 +686,7 @@ export default function SevaEntryPage() {
                 </Table.ScrollContainer>
               )}
             </Card>
+            )}
           </Stack>
         }
         side={
@@ -681,7 +696,7 @@ export default function SevaEntryPage() {
                 { label: 'Rate', value: formatINR(effRate) },
                 { label: 'Dates', value: dates.length },
                 ...(!viewId && extraSevas.length ? [{ label: 'Sevas (one bill each)', value: extraSevas.length + 1 }] : []),
-                ...(!viewId && nextNo ? [{ label: 'Bill no (on save)', value: nextNo.print_no || nextNo.seva_no }] : []),
+                ...(!viewId && nextNo ? [{ label: 'Bill no (on save)', value: billSeq ? String(nextNo.print_no || nextNo.seva_no).replace(/\d{5}$/, String(billSeq).padStart(5, '0')) : nextNo.print_no || nextNo.seva_no }] : []),
                 ...(viewId ? [{ label: editing ? 'Editing bill no' : 'Bill no', value: viewNo }] : []),
                 ...(viewId && siblings.length ? [{ label: 'Entry', value: `Bill ${[viewId, ...siblings.map((x) => x.SEVAID)].sort((a, b) => a - b).indexOf(viewId) + 1} of ${siblings.length + 1}` }] : []),
                 ...(paymentLabel ? [{ label: 'Payment', value: paymentLabel }] : []),
@@ -708,7 +723,7 @@ export default function SevaEntryPage() {
                 ]}
               />
             ) : lastSaved && (
-              <SavedPanel lines={[`Seva ${lastSaved.seva_no}`, ...(lastSaved.receipt_no ? [`Receipt ${lastSaved.receipt_no}`] : [])]} onPrint={() => setPrintFor(lastSaved.seva_id)} />
+              <SavedPanel lines={[`Seva ${lastSaved.seva_no}`, ...(lastSaved.receipt_no ? [`Receipt ${lastSaved.receipt_no}`] : [])]} onPrint={() => printByClick({ docId: DOC_ID, recordId: lastSaved.seva_id, openDialog: setPrintFor })} />
             )}
             <RecentCard
               docId={DOC_ID}

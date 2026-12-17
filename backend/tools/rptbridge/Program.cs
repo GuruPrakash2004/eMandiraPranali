@@ -314,9 +314,10 @@ namespace RptBridge
                 Inspect(ctx, ctx.Request.QueryString["rpt"] ?? "");
                 return;
             }
-            if (ctx.Request.HttpMethod != "POST" || (path != "/render" && path != "/print")) throw new HttpError(404, "Not found");
+            if (ctx.Request.HttpMethod != "POST" || (path != "/render" && path != "/print" && path != "/print-raster")) throw new HttpError(404, "Not found");
 
             var req = ReadJson(ctx);
+            if (path == "/print-raster") { PrintRaster(ctx, req); return; }
             string rpt = Str(req, "rpt_path");
             if (rpt.Length == 0) throw new HttpError(400, "rpt_path is required");
             string formula = Str(req, "selection_formula");
@@ -385,12 +386,74 @@ namespace RptBridge
                 {
                     using (ReportDocument doc = Open(rpt, formula, values))
                     {
+                        // A custom roll size (3-inch receipts) is not a paper the thermal driver necessarily has: Crystal then hands the
+                        // driver a page it does not know and the receipt lands small in a corner of the driver's own page. Those go back to the
+                        // backend, which sends the exact page as a raster of the receipt's real size (/print-raster).
+                        if (!Enum.IsDefined(typeof(CrystalDecisions.Shared.PaperSize), doc.PrintOptions.PaperSize))
+                        {
+                            Console.Out.WriteLine("[print] " + Path.GetFileName(rpt) + ": custom paper -> raster print requested");
+                            Send(ctx, 200, "application/json", "{\"message\":\"raster\",\"raster\":true}");
+                            return;
+                        }
                         doc.PrintOptions.PrinterName = printer;
                         doc.PrintToPrinter(copies, false, 0, 0);
                         Send(ctx, 200, "application/json", "{\"message\":\"sent\"}");
                     }
                 }
             }
+        }
+
+        // Prints finished pages (PNG at the printer's resolution + real size in points) on `printer_name`: the receipt keeps its real
+        // width at the top-left of the sheet whatever paper forms the driver has.
+        private static void PrintRaster(HttpListenerContext ctx, Dictionary<string, object> req)
+        {
+            string printer = Str(req, "printer_name").Trim();
+            if (printer.Length == 0) throw new HttpError(400, "printer_name is required");
+            if (!PrinterExists(printer)) throw new HttpError(422, "Invalid printer specified: '" + printer + "' is not installed on this PC");
+            int copies = req.ContainsKey("copies") ? Math.Max(1, Math.Min(20, (int)Convert.ToDouble(req["copies"]))) : 1;
+            var images = new List<System.Drawing.Image>();
+            var sizes = new List<double[]>();
+            try
+            {
+                foreach (object raw in (System.Collections.IEnumerable)req["pages"])
+                {
+                    var pg = (Dictionary<string, object>)raw;
+                    using (var ms = new MemoryStream(Convert.FromBase64String(Convert.ToString(pg["png"]))))
+                        images.Add(System.Drawing.Image.FromStream(ms));
+                    sizes.Add(new[] { Convert.ToDouble(pg["w"]), Convert.ToDouble(pg["h"]) });
+                }
+                if (images.Count == 0) throw new HttpError(400, "pages is required");
+                lock (RenderLock)
+                {
+                    int index = 0;
+                    using (var pd = new PrintDocument())
+                    {
+                        pd.PrinterSettings.PrinterName = printer;
+                        pd.PrinterSettings.Copies = (short)copies;
+                        pd.OriginAtMargins = false;
+                        pd.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
+                        pd.DefaultPageSettings.PaperSize = new System.Drawing.Printing.PaperSize("vTemple", Math.Max(100, (int)Math.Round(sizes[0][0] / 72.0 * 100)), Math.Max(100, (int)Math.Round(sizes[0][1] / 72.0 * 100)));
+                        pd.PrintPage += (o, e) =>
+                        {
+                            var img = images[index];
+                            double wIn = sizes[index][0] / 72.0 * 100, hIn = sizes[index][1] / 72.0 * 100; // hundredths of an inch
+                            double scale = 1.0;
+                            if (e.PageBounds.Width > 0 && wIn > e.PageBounds.Width) scale = e.PageBounds.Width / wIn; // only ever shrink to the sheet
+                            e.Graphics.PageUnit = System.Drawing.GraphicsUnit.Display; // 1/100 inch for a printer
+                            e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                            e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                            e.Graphics.DrawImage(img, new System.Drawing.RectangleF(0, 0, (float)(wIn * scale), (float)(hIn * scale)));
+                            index++;
+                            e.HasMorePages = index < images.Count;
+                        };
+                        pd.Print();
+                    }
+                }
+                Console.Out.WriteLine("[print] raster " + images.Count + " page(s) x" + copies + " on " + printer + " (" + sizes[0][0].ToString("0.#") + "x" + sizes[0][1].ToString("0.#") + "pt)");
+                Send(ctx, 200, "application/json", "{\"message\":\"sent\"}");
+            }
+            finally { foreach (var i in images) { try { i.Dispose(); } catch { } } }
         }
 
         private static Dictionary<string, object> ReadJson(HttpListenerContext ctx)

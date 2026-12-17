@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import PrintPickerModal from '../../components/PrintPickerModal'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import usePrintFormats from '../../hooks/usePrintFormats'
-import { pickFormat } from '../../lib/printing'
+import { pickFormat, printByClick } from '../../lib/printing'
 import { ActionIcon, Badge, Button, Group, Stack, Text, Tooltip } from '@mantine/core'
 import { ClipboardList, Pencil, Plus, Save, Trash2 } from 'lucide-react'
 import { notifications } from '@mantine/notifications'
@@ -207,7 +207,7 @@ export default function StockAdjustmentPage() {
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => lastSaved && setPrintFor(lastSaved.sa_id),
+    onPrint: () => lastSaved && printByClick({ docId: DOC_ID, recordId: lastSaved.sa_id, openDialog: setPrintFor }),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 

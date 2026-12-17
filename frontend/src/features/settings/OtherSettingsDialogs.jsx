@@ -349,6 +349,25 @@ export function LoginSettingsDialog({ onClose }) {
 // ------------------------------------------------------------------------------------------------- Doc Prefix Settings
 const OPERATORS = ['=', '>', '<', '>=', '<=', '<>']
 
+// The legacy "Document Number" key: token numbers 1..10, what each stands for, and an example value for the active year
+const TOKEN_CAPTIONS = ['Prefix', 'Year From', 'Year To', 'Sh YearFrom', 'Sh YearTo', 'DocNo', 'ShDocNo', 'Adnl Doc No 1', 'Adnl Doc No 2', 'Adnl Doc No 3']
+function TokenLegend({ tokens }) {
+  const cell = { border: '1px solid var(--vt-line)', textAlign: 'center', padding: '6px 10px', whiteSpace: 'nowrap' }
+  return (
+    <ScrollArea type="auto">
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900, fontSize: 'var(--mantine-font-size-sm)' }} aria-label="Document number tokens">
+        <thead>
+          <tr>{TOKEN_CAPTIONS.map((_, i) => <th key={i} style={{ ...cell, background: 'var(--vt-sandal)', fontWeight: 700 }}>{i + 1}</th>)}</tr>
+          <tr>{TOKEN_CAPTIONS.map((c) => <th key={c} style={{ ...cell, background: 'linear-gradient(160deg, var(--vt-g1) 0%, var(--vt-g3) 100%)', color: '#F4E1A6', fontWeight: 700 }}>{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          <tr>{TOKEN_CAPTIONS.map((c, i) => <td key={c} style={{ ...cell, background: 'var(--vt-surface)', fontWeight: 600 }}>{tokens[i] ?? ''}</td>)}</tr>
+        </tbody>
+      </table>
+    </ScrollArea>
+  )
+}
+
 /**
  * Legacy frmUtlDocNumber: how each document's printed number is built. F1..F14 each hold a token (1 Prefix, 2 Year From,
  * 3 Year To, 4 Sh YearFrom, 5 Sh YearTo, 6 DocNo, 7 ShDocNo, 8/9/10 Adnl Doc No 1-3) or free text such as "/" or "-"; the
@@ -383,7 +402,8 @@ export function DocPrefixDialog({ onClose }) {
   return (
     <Modal opened onClose={onClose} size="95%" radius="lg" title={<Title>Document Number</Title>}>
       <Stack gap="sm">
-        <Text size="xs" c="dimmed">Tokens: 1 Prefix · 2 Year From · 3 Year To · 4 Sh YearFrom · 5 Sh YearTo · 6 DocNo · 7 ShDocNo · 8/9/10 Adnl Doc No 1/2/3 · anything else is printed as typed. Example uses the active financial year.</Text>
+        <TokenLegend tokens={tokens} />
+        <Text size="xs" c="dimmed">Type a token number (1 to 10) or text such as / or - in F1 to F14; anything else is printed as typed. The example uses the active financial year.</Text>
         <ScrollArea h={380} type="auto">
           {isLoading ? <Text size="sm" c="dimmed">Loading...</Text> : (
             <Table stickyHeader withColumnBorders highlightOnHover style={{ minWidth: 1500 }}>

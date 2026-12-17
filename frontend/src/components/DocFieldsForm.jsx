@@ -140,13 +140,17 @@ export default function DocFieldsForm({
   async function onChange(code, value) {
     setValue(code, value)
     const next = { ...latest.current, [code]: value }
+    const nakPair = nakPairs.find((p) => p.nak === code)
+    let openRashi = nakPair?.rashi || ''
     for (const f of fields) {
       if (f.FldCode === code) continue
       const dependsCombo = comboDependencies(f).includes(code) // changing the Sannidhi clears the Seva (legacy), a Nakshatra clears the Rashi ...
       const after = referencedCodes(f.FldPickUPAfterFld || f.FldPickUP)
       const pickup = f.FldPickUP && after.includes(code)
       if (dependsCombo) setValue(f.FldCode, '')
-      if (pickup && value !== '' && value != null) {
+      // a lookup whose list is filtered by the changed field (Rashi by Nakshatra) is chosen by the person, never picked up
+      if (dependsCombo && /RASHI/i.test(f.FldCode) && value !== '' && value != null) openRashi = f.FldCode
+      if (pickup && !(dependsCombo && /RASHI/i.test(f.FldCode)) && f.FldCode !== nakPair?.rashi && value !== '' && value != null) {
         try {
           const r = await metaApi.getPickup(docId, f.FldCode, next)
           if (r?.value != null) setValue(f.FldCode, r.value)
@@ -155,12 +159,19 @@ export default function DocFieldsForm({
         }
       }
     }
+    if (openRashi) {
+      // show the Rashi list for the person to choose from: move to the Rashi box and open it (nothing is filled in)
+      setTimeout(() => {
+        const box = document.querySelector(`input[data-fldcode="${openRashi}"]`)
+        if (box && !box.disabled) { box.focus(); box.click() }
+      }, 300)
+    }
     const pair = nakPairs.find((p) => p.nak === code)
     if (pair && Number(value) > 0) {
       try {
         const ids = await rashiIds(value)
-        if (ids.length === 1) setValue(pair.rashi, ids[0]) // a single rashi fills itself in
-        else if (ids.length > 1 && !ids.includes(Number(latest.current?.[pair.rashi]))) setValue(pair.rashi, '') // two: the person picks one
+        // Never fill the Rashi in: the person always picks it from the list the Nakshatra offers. A Rashi that no longer belongs to the new Nakshatra is cleared.
+        if (ids.length > 0) setValue(pair.rashi, '') // always start the Rashi empty for the new Nakshatra, so the whole list shows
       } catch {
         /* leave the Rashi as it is */
       }

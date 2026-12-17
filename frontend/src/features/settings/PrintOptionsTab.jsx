@@ -13,8 +13,9 @@ import ServicePrinterCard from './ServicePrinterCard'
 import { useAuth } from '../../hooks/useAuth'
 
 const AFTER_SAVE_ACTIONS = [
-  { value: 'P', label: 'Print' },
-  { value: 'PP', label: 'Preview' },
+  // same meaning as the Print Option window and the legacy EXE: P asks first (opens the preview), PP prints straight away
+  { value: 'P', label: 'Show preview' },
+  { value: 'PP', label: 'Print straight away' },
   { value: 'DNP', label: 'Do Not Print' },
 ]
 

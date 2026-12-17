@@ -63,7 +63,7 @@ export default function DocNavBar({ docId, currentId, viewLabel, onLoad, onNew, 
         <Group justify="space-between" gap="xs" p="sm" wrap="nowrap" className={`vt-action-bar-card${fresh ? " vt-bar-compact" : ""}`}>
           <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
             {entryMode && onSave && rights.add && (
-              <Button color="kumkum" leftSection={<Save size={16} />} loading={saving} onClick={onSave} aria-keyshortcuts="Alt+S" title="Save only, nothing is printed (Alt+S)">
+              <Button color="kumkum" leftSection={<Save size={16} />} loading={saving} onClick={onSave} aria-keyshortcuts="Alt+S" title="Save (Alt+S). Printing after save follows the print option: Print straight away or Direct Print prints, Show preview opens the preview">
                 Save
               </Button>
             )}

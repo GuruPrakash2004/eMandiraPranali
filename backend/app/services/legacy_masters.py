@@ -268,9 +268,9 @@ def sannidhi_sevas(conn: Connection) -> dict:
             "SELECT s.SANNIDHIID AS id, s.SANNIDHICODE AS code, s.SANNIDHINAME AS name, COUNT(v.SVAID) AS seva_count "
             "FROM MstSANNIDHI s "
             "LEFT JOIN MstSanSeva m ON m.SanID = s.SANNIDHIID "
-            "LEFT JOIN MstSVA v ON v.SVAID = m.SvaID AND v.InActive = 'N' "
-            "WHERE s.SANNIDHIID > 0 AND s.InActive = 'N' GROUP BY s.SANNIDHIID, s.SANNIDHICODE, s.SANNIDHINAME ORDER BY s.SANNIDHINAME"
+            "LEFT JOIN MstSVA v ON v.SVAID = m.SvaID AND COALESCE(v.InActive, 'N') <> 'Y' "
+            "WHERE s.SANNIDHIID > 0 AND COALESCE(s.InActive, 'N') <> 'Y' GROUP BY s.SANNIDHIID, s.SANNIDHICODE, s.SANNIDHINAME ORDER BY s.SANNIDHINAME"
         )
     ).mappings().all()
-    total = int(conn.execute(text("SELECT COUNT(*) FROM MstSVA WHERE SVAID > 0 AND InActive = 'N'")).scalar() or 0)
+    total = int(conn.execute(text("SELECT COUNT(*) FROM MstSVA WHERE SVAID > 0 AND COALESCE(InActive, 'N') <> 'Y'")).scalar() or 0)
     return {"available": True, "title": menu_title(conn, form_key=SANSEVA_FORM), "captions": {"sannidhi": doc_caption(conn, "MstSANNIDHI"), "sevas": doc_caption(conn, "MstSVA")}, "sannidhi_doc_id": doc_id_of(conn, "MstSANNIDHI"), "total_sevas": total, "rows": [{"id": int(r["id"]), "code": (r["code"] or "").strip(), "name": (r["name"] or "").strip(), "seva_count": int(r["seva_count"])} for r in rows]}

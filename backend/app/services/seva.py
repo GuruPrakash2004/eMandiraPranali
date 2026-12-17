@@ -55,6 +55,7 @@ class SevaInput:
     days_text: str = ""  # the Date Text of the Dates Selection dialog (printed on the receipt, TrnHdrSEVA.DaysPrintText)
     rate: float | None = None  # the Rate box (TrnHdrSEVA.SevaRate): defaults to the Seva master's amount
     split: list | None = None  # split payment: [split_payment.SplitPart, ...] - the bill is paid in parts by different modes
+    bill_seq: int | None = None  # the number typed in the bill-number box (new entry only): this save gets it, later ones continue from it
     amount: float | None = None  # the Amount box, typed instead of Rate x days (open-rate sevas have a master amount of 0; the legacy then stores SevaRate 0 and the typed TotalAmt)
 
 
@@ -91,9 +92,7 @@ def validate(data: SevaInput, fy: FinancialYear, rows: list[dict], values: dict)
         seen.add(d.perform_date)
     # Mandatory / list / width rules are the temple's own, read from UtlDocDsgrFlds (e.g. REFNO mandatory for UPI,
     # MOBNUM mandatory for non-Cash payment) — nothing is hard-coded per field here.
-    doc_rules.validate(rows, values, skip=SYSTEM_CODES, fy=fy)
-    if not str(values.get("KNAME") or "").strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Name should not be blank!")
+    doc_rules.validate(rows, values, skip=SYSTEM_CODES, fy=fy)  # Name included: blank only when the Designer says it is not mandatory
 
 
 def lookup_devotee(conn: Connection, *, mobile: str, name: str | None = None) -> dict | None:
@@ -221,7 +220,13 @@ def _post_receipt(conn: Connection, *, p: _Prepared, data: SevaInput, fy: Financ
 
 def preview_no(conn: Connection, *, sannidhi_id: int, fy: FinancialYear) -> dict:
     """The bill no the next save for this Sannidhi would get (nothing is reserved; see numbering.peek_doc_no)."""
-    prefix = _get_sannidhi_prefix(conn, sannidhi_id)
+    if sannidhi_id:
+        prefix = _get_sannidhi_prefix(conn, sannidhi_id)
+    else:  # no Sannidhi chosen yet: show the document's first prefix; the number updates once a Sannidhi is picked
+        prefixes = numbering.resolve_prefix(conn, doc_id=DOC_ID, field_values={})
+        if not prefixes:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "No document-number prefix configured")
+        prefix = prefixes[0]
     doc_no = numbering.peek_doc_no(conn, table_name=TABLE, no_column=NO_COLUMN, prefix=prefix, fy_start_year=fy.start_year)
     print_no = numbering.print_doc_no(conn, doc_id=DOC_ID, doc_no=doc_no, prefix=prefix, fy_start_year=fy.start_year, fy_end_year=fy.end_year)
     return {"seva_no": doc_no, "print_no": print_no}
@@ -244,6 +249,7 @@ def create(conn: Connection, *, data: SevaInput, fy: FinancialYear, user_code: s
         fy_start_year=fy.start_year,
         fy_start_date=fy.start_date.isoformat(),
         fy_end_date=fy.end_date.isoformat(),
+        start_no=data.bill_seq,
     )
     print_no = numbering.print_doc_no(conn, doc_id=DOC_ID, doc_no=doc_no, prefix=p.prefix, fy_start_year=fy.start_year, fy_end_year=fy.end_year)
 
@@ -320,7 +326,7 @@ def create_many(conn: Connection, *, data: SevaInput, extra_seva_ids: list[int],
             split_payment.apply_main(conn, "SEVA", part, fields)  # one mode: the header carries it, no split rows
             part = None
         try:
-            created.append({**create(conn, data=replace(data, fields=fields, split=part, rate=data.rate if sid == main_id else None, amount=data.amount if sid == main_id else None), fy=fy, user_code=user_code), "seva_name": names[sid]})
+            created.append({**create(conn, data=replace(data, fields=fields, split=part, bill_seq=data.bill_seq if n == 0 else None, rate=data.rate if sid == main_id else None, amount=data.amount if sid == main_id else None), fy=fy, user_code=user_code), "seva_name": names[sid]})
         except HTTPException as exc:
             raise HTTPException(exc.status_code, f"{names[sid]}: {exc.detail}")
     return created
@@ -477,6 +483,7 @@ def get(conn: Connection, seva_id: int) -> dict:
         text("SELECT PDate, PRemarks FROM TrnDtlSevaDates WHERE SevaID = :id ORDER BY PDate"), {"id": seva_id}
     ).mappings().all()
     result = dict(row)
+    result["PrintSEVANO"] = numbering.printed_no_if_blank(conn, doc_id=DOC_ID, print_no=row.get("PrintSEVANO"), doc_no=row["SEVANO"], prefix=row.get("Prefix"), on_date=row.get("SEVADate"))
     result["dates"] = [dict(d) for d in dates]
     result["split_payments"] = split_payment.load(conn, "SEVA", seva_id)
     result["auth_req"] = edit_rules.auth_required(conn, DOC_ID)  # the screen shows AUTHORISED / NOT AUTHORISED only when the document needs it

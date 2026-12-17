@@ -6,9 +6,18 @@ import { detectAgent, getRememberedPrinter, printDocumentOnThisPc } from './loca
 
 export const AFTER_SAVE = { PRINT: 'print', ASK: 'ask', NONE: 'none' }
 
-/** What to do right after Save for a format: `UtlOption.AfterSaveAction` PP = print now, P = ask, anything else = nothing. */
+/**
+ * What to do right after Save for a format, from the Print Options setting:
+ *   Print Click = Direct Print          -> print straight away on the format's printer (no preview);
+ *   After Save = Print straight away (PP) -> print straight away;
+ *   After Save = Show preview (P)       -> open the print window, the user presses Print there;
+ *   After Save = Do Not Print (DNP) / blank -> nothing.
+ * Print Click defaults to Preview on every format, so Preview alone never overrides "Print straight away".
+ */
 export function afterSaveBehaviour(format) {
   const a = String(format?.after_save_action || '').trim().toUpperCase()
+  const click = String(format?.click_operation || '').trim().toUpperCase()
+  if (click === 'D') return AFTER_SAVE.PRINT
   if (a === 'PP') return AFTER_SAVE.PRINT
   if (a === 'P') return AFTER_SAVE.ASK
   return AFTER_SAVE.NONE
@@ -77,7 +86,14 @@ export async function printErrorMessage(err) {
 
 /** Print a record right now with no dialog (AfterSaveAction "PP"): the format's own printer, else this PC's Print Agent, else the browser. */
 export async function printNow({ docId, recordId, format }) {
+  // The print option's own Direct Printer (Print Options screen) is the one to use. If this PC has it installed the Print Agent
+  // prints there (sharp, correct Tamil); otherwise the print service PC sends it.
   if (format.printer_name) {
+    const here = await detectAgent()
+    if (here?.printers?.includes(format.printer_name)) {
+      await printOnThisPc({ docId, recordId, optionName: format.option_name, printer: format.printer_name })
+      return `Sent to ${format.printer_name} on this PC`
+    }
     await printOnServer({ docId, recordId, optionName: format.option_name, printerName: format.printer_name, copies: format.copies })
     return `Sent to ${format.printer_name}`
   }
@@ -87,6 +103,12 @@ export async function printNow({ docId, recordId, format }) {
     const printer = remembered && agent.printers.includes(remembered) ? remembered : agent.default || agent.printers[0]
     await printOnThisPc({ docId, recordId, optionName: format.option_name, printer })
     return `Sent to ${printer} on this PC`
+  }
+  // Print Click = Direct Print but no Direct Printer name and no Print Agent here: never fall into a browser preview window;
+  // the print service PC sends it to its own chosen / default printer (and says so plainly when it has none).
+  if (String(format.click_operation || '').trim().toUpperCase() === 'D') {
+    await printOnServer({ docId, recordId, optionName: format.option_name, printerName: '', copies: format.copies })
+    return 'Sent to the default printer'
   }
   printInBrowser(await renderToUrl({ docId, recordId, optionName: format.option_name }))
   return 'Opened the print window'
@@ -116,6 +138,22 @@ export async function handleAfterSave({ docId, recordId, openDialog }) {
       openDialog(recordId)
     }
   }
+}
+
+/**
+ * The "Print" button / Alt+P of a saved document. Follows the chosen format's Print Click (Print Options screen): D = print straight
+ * away on its Direct Printer (no preview); anything else = open the print window. A failed direct print shows the reason and opens the window.
+ */
+export async function printByClick({ docId, recordId, openDialog }) {
+  if (!recordId) return
+  let format = null
+  try {
+    format = pickFormat(await loadFormats(docId))
+  } catch {
+    return openDialog(recordId)
+  }
+  if (String(format?.click_operation || '').trim().toUpperCase() === 'D' && format.available) return directPrintRecord({ docId, recordId, openDialog })
+  openDialog(recordId)
 }
 
 // True while a PrintDialog is open, so a screen's own F10 handler stands down and F10 prints once (from the dialog).

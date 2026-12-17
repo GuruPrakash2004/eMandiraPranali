@@ -48,6 +48,7 @@ class DonationInput:
     fields: dict
     lines: list[dict]
     split: list | None = None  # split payment: [split_payment.SplitPart, ...]
+    bill_seq: int | None = None  # the number typed in the bill-number box (new entry only): this save gets it, later ones continue from it
 
 
 SYSTEM_CODES = ("ISSUEDBY", "AMTINWORDS", "TOTAMT")  # computed here, never taken from the browser
@@ -151,6 +152,7 @@ def create(conn: Connection, *, data: DonationInput, fy: FinancialYear, user_cod
         fy_start_year=fy.start_year,
         fy_start_date=fy.start_date.isoformat(),
         fy_end_date=fy.end_date.isoformat(),
+        start_no=data.bill_seq,
     )
     print_no = numbering.print_doc_no(conn, doc_id=DOC_ID, doc_no=doc_no, prefix=data.prefix, fy_start_year=fy.start_year, fy_end_year=fy.end_year)
 
@@ -271,6 +273,7 @@ def get(conn: Connection, donrec_id: int) -> dict:
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Donation Receipt not found")
     out = dict(row)
+    out["PrintDONRECNO"] = numbering.printed_no_if_blank(conn, doc_id=DOC_ID, print_no=row.get("PrintDONRECNO"), doc_no=row["DONRECNO"], prefix=row.get("Prefix"), on_date=row.get("DONRECDate"))
     out["lines"] = [dict(r) for r in conn.execute(text("SELECT SEVAID, SEVANME, AMOUNT FROM TrnDtlDONREC WHERE DONRECID = :i ORDER BY SlNo"), {"i": donrec_id}).mappings().all()]
     out["split_payments"] = split_payment.load(conn, "DONREC", donrec_id)
     return out

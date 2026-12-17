@@ -15,7 +15,7 @@ import LookupSelect from '../../components/LookupSelect'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import PrintPickerModal from '../../components/PrintPickerModal'
 import usePrintFormats from '../../hooks/usePrintFormats'
-import { pickFormat } from '../../lib/printing'
+import { pickFormat, printByClick } from '../../lib/printing'
 import DocFieldsForm, { docFieldErrors } from '../../components/DocFieldsForm'
 import usePrefixes from '../../hooks/usePrefixes'
 import useDocFields from '../../hooks/useDocFields'
@@ -295,7 +295,7 @@ export default function VoucherEntry({ cfg }) {
   useDocShortcuts({
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
-    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && setPrintFor(lastSaved[cfg.idKey])),
+    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && printByClick({ docId: cfg.docId, recordId: lastSaved[cfg.idKey], openDialog: setPrintFor })),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 
@@ -396,7 +396,7 @@ export default function VoucherEntry({ cfg }) {
               saving={saving}
               hideActions // Save lives in the ribbon below (no separate Save & Print)
             />
-            {lastSaved && <SavedPanel lines={[`Voucher ${lastSaved[cfg.noKey]}`]} onPrint={() => setPrintFor(lastSaved[cfg.idKey])} />}
+            {lastSaved && <SavedPanel lines={[`Voucher ${lastSaved[cfg.noKey]}`]} onPrint={() => printByClick({ docId: cfg.docId, recordId: lastSaved[cfg.idKey], openDialog: setPrintFor })} />}
             <RecentCard
               docId={cfg.docId}
               title={cfg.recentTitle}

@@ -17,7 +17,7 @@ import usePrintFormats from '../../hooks/usePrintFormats'
 import DocNavBar from '../../components/ui/DocNavBar'
 import { useConfirm } from '../../components/ui/ConfirmProvider'
 import { SectionCard, EntryLayout, SummaryCard, SavedPanel, RecentCard } from '../../components/ui/EntryParts'
-import { handleAfterSave, pickFormat } from '../../lib/printing'
+import { handleAfterSave, pickFormat, printByClick } from '../../lib/printing'
 import { isoDate } from '../../utils/format'
 
 const DOC_ID = 1264
@@ -191,7 +191,7 @@ export default function GroupSevaDocPage() {
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => lastSaved && setPrintFor(lastSaved.id),
+    onPrint: () => lastSaved && printByClick({ docId: DOC_ID, recordId: lastSaved.id, openDialog: setPrintFor }),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 
@@ -234,7 +234,7 @@ export default function GroupSevaDocPage() {
               onSave={() => onSave('save')}
               hideActions // Save lives in the ribbon below
             />
-            {lastSaved && <SavedPanel lines={[`Group ${lastSaved.no}`]} onPrint={() => setPrintFor(lastSaved.id)} />}
+            {lastSaved && <SavedPanel lines={[`Group ${lastSaved.no}`]} onPrint={() => printByClick({ docId: DOC_ID, recordId: lastSaved.id, openDialog: setPrintFor })} />}
             <RecentCard
               docId={DOC_ID}
               title="Recent groups"

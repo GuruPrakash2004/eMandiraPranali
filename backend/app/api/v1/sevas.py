@@ -30,6 +30,7 @@ class SevaCreateRequest(BaseModel):
     days_text: str = ""  # Date Text from the Dates Selection dialog
     rate: float | None = None  # the Rate box (blank = the Seva master's amount)
     amount: float | None = None  # the Amount box when typed (blank = Rate x number of dates)
+    bill_seq: int | None = None  # number typed in the bill-number box (create only)
     extra_seva_ids: list[int] = []  # more sevas for the same devotee: each becomes its own bill (create only)
     split_payments: list[SplitPartIn] | None = None  # the bill paid in parts by different modes (new table WebSplitPayment)
 
@@ -130,6 +131,7 @@ def create_seva(
         rate=body.rate,
         amount=body.amount,
         split=to_parts(body.split_payments),
+        bill_seq=body.bill_seq,
     )
     with with_transaction() as conn:
         if body.extra_seva_ids:

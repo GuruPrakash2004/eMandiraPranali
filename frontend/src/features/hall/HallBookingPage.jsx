@@ -10,7 +10,7 @@ import * as hallApi from '../../api/endpoints/hall'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import PrintPickerModal from '../../components/PrintPickerModal'
 import usePrintFormats from '../../hooks/usePrintFormats'
-import { pickFormat } from '../../lib/printing'
+import { pickFormat, printByClick } from '../../lib/printing'
 import DocFieldsForm, { docFieldErrors } from '../../components/DocFieldsForm'
 import useDocFields from '../../hooks/useDocFields'
 import HallPaymentPanel from './HallPaymentPanel'
@@ -243,7 +243,7 @@ export default function HallBookingPage() {
   useDocShortcuts({
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
-    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && setPrintFor(lastSaved.hb_id)),
+    onPrint: () => (viewId ? printWithFormat(pickFormat(printFormats)) : lastSaved && printByClick({ docId: DOC_ID, recordId: lastSaved.hb_id, openDialog: setPrintFor })),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 
@@ -328,7 +328,7 @@ export default function HallBookingPage() {
               <SavedPanel
                 lines={[`Booking ${lastSaved.hb_no}`, `Net ${formatINR(lastSaved.net_pay)}`]}
                 printLabel="Print booking receipt"
-                onPrint={() => setPrintFor(lastSaved.hb_id)}
+                onPrint={() => printByClick({ docId: DOC_ID, recordId: lastSaved.hb_id, openDialog: setPrintFor })}
               />
             )}
             <Button

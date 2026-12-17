@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import PrintPickerModal from '../../components/PrintPickerModal'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import usePrintFormats from '../../hooks/usePrintFormats'
-import { pickFormat } from '../../lib/printing'
+import { pickFormat, printByClick } from '../../lib/printing'
 import { ActionIcon, Badge, Button, Collapse, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { DateInput } from '../../components/ui/AppDates'
 import { ChevronDown, ChevronUp, Pencil, Plus, Receipt, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
@@ -215,7 +215,7 @@ export default function PurchaseBillPage() {
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => lastSaved && setPrintFor(lastSaved.pb_id),
+    onPrint: () => lastSaved && printByClick({ docId: DOC_ID, recordId: lastSaved.pb_id, openDialog: setPrintFor }),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 
@@ -328,7 +328,7 @@ export default function PurchaseBillPage() {
               saveDisabled={readOnly}
               hideActions // Save lives in the ribbon below (no separate Save & Print)
             />
-            {lastSaved && <SavedPanel lines={[`Bill ${lastSaved.pb_no}`, ...(lastSaved.voucher_no ? [`Purchase Voucher ${lastSaved.voucher_no} generated`] : [])]} onPrint={() => setPrintFor(lastSaved.pb_id)} />}
+            {lastSaved && <SavedPanel lines={[`Bill ${lastSaved.pb_no}`, ...(lastSaved.voucher_no ? [`Purchase Voucher ${lastSaved.voucher_no} generated`] : [])]} onPrint={() => printByClick({ docId: DOC_ID, recordId: lastSaved.pb_id, openDialog: setPrintFor })} />}
             <RecentCard
               docId={DOC_ID}
               title="Recent bills"

@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as donationApi from '../../api/endpoints/donation'
 import useDirectPrint from '../../hooks/useDirectPrint'
 import PrintPickerModal from '../../components/PrintPickerModal'
-import { handleAfterSave, loadFormats, pickFormat, printErrorMessage, printNow, rememberFormat } from '../../lib/printing'
+import { handleAfterSave, loadFormats, pickFormat, printErrorMessage, printNow, rememberFormat, printByClick } from '../../lib/printing'
 import SplitPaymentPanel, { refRequiredModes, splitError, splitFromSaved, splitPayload } from '../../components/ui/SplitPaymentPanel'
 import DocFieldsForm, { docFieldErrors } from '../../components/DocFieldsForm'
 import DocDetailGrid, { blankLine, detailErrors } from '../../components/DocDetailGrid'
@@ -57,6 +57,7 @@ export default function DonationReceiptPage() {
   const [printOption, setPrintOption] = useState(null) // the Options-menu format the preview should open on (null = the user's last / the default)
   const [viewId, setViewId] = useState(null)
   const [viewNo, setViewNo] = useState('')
+  const [billSeq, setBillSeq] = useState(null) // number typed in the bill-number box for the NEW entry (later bills continue from it)
   const [editing, setEditing] = useState(false) // a saved receipt opened for changes (Edit in the ribbon)
   // the screen opens empty and locked (also after Cancel) until New is pressed; "Donation for <prefix>" from a Hall Booking arrives with details and opens ready to save
   const [idle, setIdle] = useState(() => !location.state?.prefill)
@@ -189,6 +190,7 @@ export default function DonationReceiptPage() {
     }
   }
   function startNew() {
+    setBillSeq(null)
     setIdle(false)
     setViewId(null)
     setEditing(false)
@@ -241,6 +243,27 @@ export default function DonationReceiptPage() {
     const rows = await donationApi.listDonations({ search: q, top: 30, ...(allFy ? { days: 0 } : {}) })
     return rows.map((r) => ({ id: r.DONRECID, label: r.PrintDONRECNO || r.DONRECNO, sub: `${r.DONOR || ''} ${r.CONTACTNO || ''}`.trim() }))
   }
+  // "Go to no." beside the receipt number: the ending number typed (e.g. 13) opens the matching saved receipt
+  async function gotoNo(n, pfx) {
+    const rows = await donationApi.listDonations({ search: String(n).padStart(5, '0'), top: 50 })
+    const same = rows.filter((r) => parseInt(String(r.DONRECNO || '').slice(-5), 10) === Number(n))
+    // the bill with that number in the series on screen (Seva: the chosen Sannidhi's prefix); any series if the prefix is unknown
+    const hit = same.find((r) => pfx == null || String(r.DONRECNO).slice(2, -5) === String(pfx)) || (pfx == null ? same[0] : null)
+    if (hit) {
+      if (editing) return false // never swap a record that is being edited
+      await viewRecord(hit.DONRECID)
+      return true
+    }
+    if (editing) {
+      notifications.show({ message: 'Save or cancel the edit first', color: 'yellow' })
+      return false
+    }
+    // no saved receipt has it: a NEW entry takes this number, and the ones after it continue from it (500, 501, 502 ...)
+    if (viewId || idle) startNew()
+    setBillSeq(Number(n))
+    notifications.show({ message: `This entry will be saved as number ${Number(n)}; the next ones continue from it`, color: 'teal' })
+    return true
+  }
   // Copy From: the chosen saved receipt's details become a new entry (nothing is opened for viewing)
   async function copyFrom(id) {
     try {
@@ -270,7 +293,7 @@ export default function DonationReceiptPage() {
     setSaving(true)
     try {
       const cleanLines = lines.map((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v !== '' && v !== null && v !== undefined)))
-      const body = { prefix, doc_date: isoDate(docDate), fields: payload(), lines: cleanLines, ...(splitOn ? { split_payments: splitPayload(splitParts) } : {}) }
+      const body = { prefix, doc_date: isoDate(docDate), fields: payload(), lines: cleanLines, ...(!editing && !viewId && billSeq ? { bill_seq: billSeq } : {}), ...(splitOn ? { split_payments: splitPayload(splitParts) } : {}) }
       if (editing && viewId) {
         const done = await donationApi.updateDonation(viewId, body)
         setLastSaved(done)
@@ -283,6 +306,7 @@ export default function DonationReceiptPage() {
         return
       }
       const result = await donationApi.createDonation(body)
+      setBillSeq(null)
       setLastSaved(result)
       alertify.afterSave({ 'Doc No': result.donrec_no }) // the Alertify reminder asked for before saving; it never blocks the bill
       // Save only saves (the preview opens from Print / the Options menu); F10 = save and print at once
@@ -326,7 +350,7 @@ export default function DonationReceiptPage() {
     onSave: () => !idle && (!viewId || editing) && onSave('save'),
     onNew: () => (viewId || idle) && startNew(),
     onEdit: () => viewId && !editing && startEdit(),
-    onPrint: () => lastSaved && setPrintFor(lastSaved.donrec_id),
+    onPrint: () => lastSaved && printByClick({ docId: DOC_ID, recordId: lastSaved.donrec_id, openDialog: setPrintFor }),
     onDirectPrint: () => (viewId ? directPrint(viewId) : !idle && onSave('print')),
   })
 
@@ -348,7 +372,7 @@ export default function DonationReceiptPage() {
           {(prefixes || []).filter(Boolean).length > 1 && (
             <Select aria-label="Prefix" w={110} data={prefixes.filter(Boolean)} value={prefix || null} onChange={(v) => setPrefix(v || '')} allowDeselect={false} disabled={Boolean(viewId)} />
           )}
-          <DocNoDate docId={DOC_ID} prefix={prefix ?? undefined} viewNo={viewId ? viewNo : ''} date={docDate} onDate={setDocDate} dateDisabled={readOnly || !rules.edit_doc_date} />
+          <DocNoDate docId={DOC_ID} prefix={prefix ?? undefined} viewNo={viewId ? viewNo : ''} onGoto={editing ? undefined : gotoNo} seqOverride={!viewId ? billSeq : null} date={docDate} onDate={setDocDate} dateDisabled={readOnly || !rules.edit_doc_date} />
         </Group>
       </Group>
 
@@ -440,7 +464,7 @@ export default function DonationReceiptPage() {
             {lastSaved && (
               <SavedPanel
                 lines={[`Donation ${lastSaved.donrec_no}`, ...(lastSaved.receipt_no ? [`Receipt ${lastSaved.receipt_no}`] : [])]}
-                onPrint={() => setPrintFor(lastSaved.donrec_id)}
+                onPrint={() => printByClick({ docId: DOC_ID, recordId: lastSaved.donrec_id, openDialog: setPrintFor })}
               />
             )}
             <RecentCard

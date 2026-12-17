@@ -8,6 +8,7 @@ retrying once on a primary-key violation.
 """
 from __future__ import annotations
 
+from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -51,14 +52,19 @@ def next_doc_no(
     fy_start_date: str,
     fy_end_date: str,
     reset_per_prefix: bool = True,
+    start_no: int | None = None,
 ) -> str:
     """
     Returns the next `YY+PFX+00000` number for `table_name.no_column`, having
     taken an application lock for this (table, prefix, FY) so two concurrent
     saves cannot compute the same number (see doc 09 finding N17 / D-05).
+    `start_no` (the counter typed the bill number, e.g. 500): that number is used instead, provided it is free; the next
+    save is then MAX+1 = 501 and so on, exactly as the Windows app continues from a number typed in.
     Caller must be inside a `with_transaction()` block.
     """
     yy = _fy_year_suffix(fy_start_year)
+    if start_no is not None and not (1 <= int(start_no) <= 99999):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The bill number must be between 1 and 99999")
 
     if get_settings().is_mysql:
         next_no = _next_sequence_number(conn, doc_table=table_name, fy_year=fy_start_year, prefix=prefix)
@@ -81,6 +87,12 @@ def next_doc_no(
             WHERE LEFT({no_column}, LEN(:yy)) = :yy
         """
         next_no = conn.execute(text(sql), {"yy": yy}).scalar_one()
+
+    if start_no is not None:
+        wanted = f"{yy}{prefix}{int(start_no):05d}"
+        if conn.execute(text(f"SELECT COUNT(*) FROM {table_name} WHERE {no_column} = :n"), {"n": wanted}).scalar_one():
+            raise HTTPException(status.HTTP_409_CONFLICT, f"Bill number {wanted} is already used")
+        next_no = int(start_no)
 
     return f"{yy}{prefix}{int(next_no):05d}"
 
@@ -200,6 +212,23 @@ def print_doc_no(conn: Connection, *, doc_id: int, doc_no: str, prefix: str, fy_
             parts.append(token)
     result = "".join(parts)
     return result or doc_no
+
+
+def printed_no_if_blank(conn: Connection, *, doc_id: int, print_no, doc_no: str, prefix: str, on_date) -> str:
+    """The printed number to show for a saved bill: its stored one, or (older / EXE bills that kept none or only the bare number) the one the
+    document's number format gives in the financial year of `on_date`, so the screen never shows a bare `2600002`."""
+    if print_no and str(print_no).strip() and str(print_no).strip() != str(doc_no).strip():
+        return print_no  # a real printed form (e.g. 26//00045); a printed number equal to the bare doc number is the old, unformatted kind
+    if on_date is None:
+        return doc_no
+    from app.core import fy as fy_mod
+
+    d = on_date.date() if hasattr(on_date, "date") else on_date
+    for r in fy_mod._all_fy_rows(conn):
+        f = fy_mod._to_fy(r)
+        if f.contains(d):
+            return print_doc_no(conn, doc_id=doc_id, doc_no=doc_no, prefix=(prefix or "").strip(), fy_start_year=f.start_year, fy_end_year=f.end_year)
+    return doc_no
 
 
 def resolve_prefix(

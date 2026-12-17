@@ -36,9 +36,12 @@ export default function AttachSevaModal({ opened, onClose, docId, sannidhiId, sa
         <Text size="sm" fw={600}>
           SANNIDHI: {sannidhiName}
         </Text>
+        <Text size="xs" c="dimmed">
+          {data.length} Sevas listed, {ticked.size} attached. Scroll the list to see all of them.
+        </Text>
         <Checkbox color="kumkum" label="Select All" checked={all} indeterminate={ticked.size > 0 && !all} onChange={(e) => setTicked(e.currentTarget.checked ? new Set(data.map((s) => s.seva_id)) : new Set())} />
-        <Table.ScrollContainer minWidth={420} mah={380}>
-          <Table highlightOnHover>
+        <Table.ScrollContainer minWidth={420} mah="calc(100vh - 360px)" type="native" scrollbars="y">
+          <Table highlightOnHover stickyHeader>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Seva Name</Table.Th>

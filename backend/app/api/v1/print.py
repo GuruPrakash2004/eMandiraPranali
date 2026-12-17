@@ -23,7 +23,7 @@ from sqlalchemy.engine import Connection
 from app.core.db import get_conn, get_engine
 from app.core.security import CurrentUser, check_right, get_current_user, require_right_from_path
 from app.meta.menu import RIGHT_PRINT
-from app.print import indic_fix, page_fit, pdf_generator, print_agent, print_prefs, render_cache, rpt_bridge, rpt_print, voucher_print
+from app.print import service_printer, indic_fix, page_fit, pdf_generator, print_agent, print_prefs, render_cache, rpt_bridge, rpt_print, voucher_print
 from app.print.rpt_registry import get_option, list_options
 
 router = APIRouter(prefix="/print", tags=["print"])
@@ -51,6 +51,16 @@ def _render_fitted(job: rpt_print.PrintJob) -> tuple[bytes, page_fit.Page]:
     fitted = page_fit.fit_pdf(indic_fix.reshape_indic(r.pdf), paper_kind=r.paper_kind, bottom_margin_pt=r.bottom_margin_pt, widened_right_pt=r.widened_right_pt, orig_page_pt=r.orig_page_pt)
     print(f"[print] timing: bridge render {t1 - t0:.2f}s, page fit {time.perf_counter() - t1:.2f}s ({job.rpt_file})", flush=True)
     return fitted
+
+
+def _print_job_direct(job: rpt_print.PrintJob) -> None:
+    """Direct print on the print service PC. A custom roll size (3-inch receipts) is not a paper every thermal driver has, and
+    Crystal's own PrintToPrinter then puts the receipt small in a corner of the driver's page; those go as a raster of the
+    fitted page at its real size instead (the same page the preview and the Print Agent show). Named sizes (A4...) are unchanged."""
+    if rpt_bridge.print_to_printer(job):
+        return
+    pdf, _page = _render_fitted(job)
+    rpt_bridge.print_raster(job.printer_name, print_agent.pdf_to_pages(pdf, bilevel=True), job.copies)
 
 
 @dataclass(frozen=True)
@@ -245,7 +255,9 @@ def print_to_server_printer(body: DirectPrintRequest, conn: Connection = Depends
             job = _job(conn, body.doc_id, rec_id, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click, copies=body.copies)
             if body.printer_name and body.printer_name.strip():
                 job.printer_name = body.printer_name.strip()
-            rpt_bridge.print_to_printer(job)
+            if not job.printer_name:  # Print Click = Direct Print with no Direct Printer name: this PC's chosen / default printer
+                job.printer_name = service_printer.configured() or service_printer.current_default()
+            _print_job_direct(job)
     return {"message": "Sent to printer", "printer_name": job.printer_name, "copies": job.copies}
 
 
@@ -412,5 +424,5 @@ def print_direct(doc_id: int, option_name: str, record_id: int, conn: Connection
     """Silent print straight to the option's configured printer (no browser dialog) — for the thermal counter."""
     with voucher_print.print_lock_for(conn, doc_id):
         job = _job(conn, doc_id, record_id, option_name=option_name)
-        rpt_bridge.print_to_printer(job)
+        _print_job_direct(job)
     return {"message": "Sent to printer"}

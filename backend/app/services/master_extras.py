@@ -79,7 +79,7 @@ def list_attach_seva(conn: Connection, san_id: int) -> list[dict]:
             "SELECT s.SVAID AS seva_id, s.SVACODE AS code, s.SVANAME AS name, s.AMT AS amount, "
             "CASE WHEN m.SvaID IS NULL THEN 0 ELSE 1 END AS attached "
             "FROM MstSVA s LEFT JOIN MstSanSeva m ON m.SvaID = s.SVAID AND m.SanID = :san "
-            "WHERE s.InActive = 'N' AND s.SVAID > 0 ORDER BY s.SVANAME"
+            "WHERE COALESCE(s.InActive, 'N') <> 'Y' AND s.SVAID > 0 ORDER BY s.SVANAME"
         ),
         {"san": san_id},
     ).mappings().all()

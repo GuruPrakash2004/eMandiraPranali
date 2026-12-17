@@ -1,5 +1,26 @@
 # Installing e-Mandira Pranali on a Windows PC / server
 
+## Quick guide for the support team
+Open the installed folder, then `deployment`, and double-click **`Install-eMandira.cmd`** (click *Yes* for administrator rights). Type a number:
+
+| Number | What it does |
+|---|---|
+| **1** Install / Repair | First time on a PC, or when something is wrong. |
+| **2** Stop all services, then start them again | Stops the website service and the print bridge, waits, then starts them again when you press Enter. Use it when printing or the site hangs. |
+| **3** Update | Stops the website service **and the print bridge**. Then it shows the application folder and waits: **copy everything from the new .zip into that folder** (select all, copy, paste, click *Yes to All* to replace). Press Enter. It then updates the installed items (Python packages, database driver, report engine check), starts everything and checks that it works. |
+| **4** Uninstall | Removes the service and the firewall rule (your files, `.env` and logs stay). |
+
+**Do not delete** `backend\.env` or `backend\Rpts` when copying (the zip does not contain `.env`, so just copy over; never empty the folder first).
+
+**On the development PC** run `deployment\Make-Package.cmd` (stop the local backend and print bridge first: they lock `RptBridge.exe`).
+- Default = an **UPDATE zip** (`eMandira-UPDATE-<date>.zip`) with only the folders that change: `backend\app`, `backend\tools` (print bridge + Print Agent), `backend\requirements.txt`, `frontend\dist`, `deployment`.
+  Each sits in the same place as on the installed PC, so each is pasted over its twin. `1-READ-ME-FIRST.txt` in the zip lists them. It never contains `.env`, settings, logs, `.venv` or `backend\Rpts` (add `-IncludeRpts` only when the report files changed).
+- `Make-Package.cmd -Full` = **first-install zip** (`eMandira-FULL-first-install-<date>.zip`) with everything.
+- Both rebuild the website, `RptBridge.exe` and the Print Agent from source and refuse to pack an exe older than its source; `PACKAGE-INFO.txt` shows the build times.
+
+**Why the client folder looks different from the development folder** (this is correct): the client only has `backend\` (no `tests`, `.venv` is built there), `frontend\dist\` (the
+built website, no `src`), and `deployment\`. The zip never contains `.env`, `node_modules`, `.git` or logs.
+
 **Works on:** 64-bit Windows 8.1 / 10 / 11 and Windows Server 2012 R2 or newer, Windows PowerShell 4.0+ (5.1 is built into 10/11/2016+).
 Needs internet on the server for the first install (Python, the SQL Server ODBC driver and the Python packages are downloaded) -
 or see *Offline* below.
@@ -24,7 +45,7 @@ the log lines and tells you what to fix; run it again afterwards - every step ca
 | Menu | Use it when |
 |---|---|
 | 1 Install / Repair | first time on a PC, or when anything is wrong (paused service, wrong paths, broken `.venv`, busy port) |
-| 2 Update | you extracted a newer package over the old folder |
+| 2 Update | the new files are already in place; refreshes packages, restarts, checks (also stops the print bridge now) |
 | 3 Status and diagnosis | to see the service, NSSM settings, port owner, health check and the last log lines |
 | 5 Stop everything, replace files, start again | stops the service, the print bridge and every process using the app folder, waits while you copy the new files (nothing is locked, no "folder in use"), then starts and checks it |
 | 4 Uninstall the service | removes the service and the firewall rule (files, `.env`, logs stay) |

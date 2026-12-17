@@ -1092,8 +1092,22 @@ function Invoke-Install {
     Show-Summary $a.ServiceName $a.Port $a.Backend $ok
 }
 
+# Stops the print bridge, the Print Agent and anything else running from the application folders, so every file can be replaced.
+function Stop-PrintAndTools([string]$name, [string]$backend) {
+    Write-Step 'Stopping the print bridge and every other process using the application files'
+    foreach ($other in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne $name -and $_.State -eq 'Running' -and $_.PathName -match 'RptBridge|PrintAgent|emandira' })) {
+        if ($DryRun) { Write-Dry "stop service $($other.Name)" } else { Stop-Service -Name $other.Name -Force -ErrorAction SilentlyContinue; Write-Ok "service $($other.Name) stopped" }
+    }
+    foreach ($exe in 'RptBridge', 'PrintAgent', 'VTemplePrintAgent') {
+        foreach ($proc in @(Get-Process -Name $exe -ErrorAction SilentlyContinue)) {
+            if ($DryRun) { Write-Dry "stop process $exe ($($proc.Id))" } else { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue; Write-Ok "$exe stopped" }
+        }
+    }
+    Stop-AppProcesses $backend
+}
+
 function Invoke-Update {
-    Write-Title 'UPDATE (after copying a new version of the application)'
+    Write-Title 'UPDATE TO A NEW VERSION'
     if ($DryRun) { Write-Warn2 'DRY RUN - nothing will be changed.' }
     $a = Get-CommonAnswers
     $nssm = Ensure-Nssm $a.NssmWanted
@@ -1102,11 +1116,24 @@ function Invoke-Update {
 
     Write-Step 'Stopping the service'
     if ($DryRun) { Write-Dry 'stop the service' } else { Stop-AppService $nssm $a.ServiceName; Write-Ok 'stopped' }
+    Stop-PrintAndTools $a.ServiceName $a.Backend   # the old RptBridge.exe / Print Agent would otherwise stay in memory and keep the old print code
+    Write-Ok 'the service, the print bridge and the Print Agent are stopped - nothing is locked now'
+
+    if (-not $Unattended -and -not $DryRun) {
+        Write-Host ''
+        Write-Host '   NOW copy the new files from the .zip into the application folder, replacing the old ones:' -ForegroundColor Cyan
+        Write-Host "      $($a.AppPath)" -ForegroundColor White
+        Write-Host '   (keep backend\.env and backend\Rpts - just copy the zip contents over the folder, say Yes to replace).' -ForegroundColor Gray
+        [void](Read-Host '   When the copy is finished, press Enter to update the installed items and start everything')
+    }
 
     $python = Find-Python
     if (-not $python -and -not $DryRun) { throw 'Python 3.12 is missing. Choose Install (it will install it).' }
     $refresh = $Unattended -or (Read-YesNo 'Refresh the Python packages from requirements.txt?' $true)
     $venvPy = Ensure-Venv $a.Backend $python $refresh
+
+    Ensure-Odbc
+    Ensure-Crystal $a.Backend
 
     Write-Step 'Checking the web site files'
     if (Test-Path -LiteralPath (Join-Path $a.AppPath 'frontend\dist\index.html')) { Write-Ok 'frontend\dist is present' } else { throw 'frontend\dist\index.html is missing. Copy the built web site and run Update again.' }
@@ -1127,10 +1154,11 @@ function Invoke-Update {
     Show-Summary $a.ServiceName $a.Port $a.Backend $ok
 }
 
+
 # Stop the app service AND everything that runs from its folders (the print bridge, a hand-started uvicorn, tool services),
 # so every file can be replaced; wait for the person; then start it again and check it.
 function Invoke-Restart {
-    Write-Title 'STOP EVERYTHING, REPLACE FILES, START AGAIN'
+    Write-Title 'STOP ALL SERVICES, THEN START THEM AGAIN'
     if ($DryRun) { Write-Warn2 'DRY RUN - nothing will be changed.' }
     $rem = Get-Remembered
     $name = $script:DefaultService
@@ -1148,22 +1176,13 @@ function Invoke-Restart {
     Write-Step 'Stopping the service'
     if ($DryRun) { Write-Dry "stop $name" } else { Stop-AppService $nssm $name; Write-Ok "$name stopped" }
 
-    Write-Step 'Stopping the print bridge and every other process using the application files'
-    foreach ($other in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne $name -and $_.State -eq 'Running' -and $_.PathName -match 'RptBridge|PrintAgent|emandira' })) {
-        if ($DryRun) { Write-Dry "stop service $($other.Name)" } else { Stop-Service -Name $other.Name -Force -ErrorAction SilentlyContinue; Write-Ok "service $($other.Name) stopped" }
-    }
-    foreach ($exe in 'RptBridge', 'PrintAgent') {
-        foreach ($proc in @(Get-Process -Name $exe -ErrorAction SilentlyContinue)) {
-            if ($DryRun) { Write-Dry "stop process $exe ($($proc.Id))" } else { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue; Write-Ok "$exe stopped" }
-        }
-    }
-    Stop-AppProcesses $backend
+    Stop-PrintAndTools $name $backend
     Write-Ok 'nothing from the application folder is running now'
 
     if (-not $Unattended) {
         Write-Host ''
-        Write-Host "   Replace the files now (copy over $appRoot). Nothing is locked." -ForegroundColor Cyan
-        [void](Read-Host '   Press Enter when you have finished copying, to start the service again')
+        Write-Host '   Everything is stopped (the website service and the print bridge).' -ForegroundColor Cyan
+        [void](Read-Host '   Press Enter to start all the services again')
     }
 
     Write-Step 'Starting again'
@@ -1256,19 +1275,19 @@ function Show-Summary([string]$name, [int]$port, [string]$backend, [bool]$ok) {
 function Show-Menu {
     while ($true) {
         Write-Title 'e-Mandira Pranali - installer'
-        Write-Host '   1  Install / Repair   (first time on a PC, or when something is wrong)'
-        Write-Host '   2  Update             (after copying a new version of the application)'
-        Write-Host '   3  Status and diagnosis'
-        Write-Host '   5  Stop everything, replace files, start again  (print bridge too)'
-        Write-Host '   4  Uninstall the service'
+        Write-Host '   1  Install / Repair                  (first time on a PC, or when something is wrong)'
+        Write-Host '   2  Stop all services, then start them again'
+        Write-Host '   3  Update                            (stop all, copy the new files, start all)'
+        Write-Host '   4  Uninstall'
+        Write-Host '   5  Check status'
         Write-Host '   0  Exit'
-        $c = (Read-Host 'Choose').Trim()
+        $c = (Read-Host 'Type a number and press Enter').Trim()
         switch ($c) {
             '1' { Invoke-Guarded { Invoke-Install } }
-            '2' { Invoke-Guarded { Invoke-Update } }
-            '3' { Invoke-Guarded { Invoke-Status } }
+            '2' { Invoke-Guarded { Invoke-Restart } }
+            '3' { Invoke-Guarded { Invoke-Update } }
             '4' { Invoke-Guarded { Invoke-Uninstall } }
-            '5' { Invoke-Guarded { Invoke-Restart } }
+            '5' { Invoke-Guarded { Invoke-Status } }
             '0' { return }
             default { }
         }

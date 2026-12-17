@@ -230,8 +230,10 @@ def render(job: PrintJob) -> Rendered:
         raise _raise(exc) from exc
 
 
-def print_to_printer(job: PrintJob) -> None:
-    """POST /print — the bridge sends the job to `job.printer_name` (legacy operation "D"), `job.copies` copies."""
+def print_to_printer(job: PrintJob) -> bool:
+    """POST /print — the bridge sends the job to `job.printer_name` (legacy operation "D"), `job.copies` copies.
+    Returns True when the bridge printed it, False when the report is on a custom roll size and must go as a raster
+    (`print_raster`): the thermal driver may not have that paper and would print the receipt small in a corner."""
     if not job.printer_name:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -242,6 +244,22 @@ def print_to_printer(job: PrintJob) -> None:
             resp = _client().post(
                 f"{_base_url()}/print",
                 json={**job.to_bridge_payload(), "printer_name": job.printer_name, "copies": job.copies},
+                headers=_headers(),
+                timeout=_timeout(),
+            )
+        resp.raise_for_status()
+        return not resp.json().get("raster")
+    except Exception as exc:  # noqa: BLE001
+        raise _raise(exc) from exc
+
+
+def print_raster(printer_name: str, pages: list[dict], copies: int = 1) -> None:
+    """POST /print-raster — finished pages (PNG + real size in points) printed at their real size on `printer_name`."""
+    try:
+        with _render_slots():
+            resp = _client().post(
+                f"{_base_url()}/print-raster",
+                json={"printer_name": printer_name, "copies": copies, "pages": pages},
                 headers=_headers(),
                 timeout=_timeout(),
             )

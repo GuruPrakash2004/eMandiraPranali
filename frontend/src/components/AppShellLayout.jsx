@@ -238,6 +238,11 @@ export default function AppShellLayout() {
   // Accordion: only one group is open at a time, so a long Masters list never pushes the rest off-screen.
   // The effect below opens whichever group holds the current route.
   const [openGroups, setOpenGroups] = useState(() => new Set())
+  // Sub-group headings inside a group (e.g. SEVA RELATED / INVENTORY RELATED under Masters) fold the same way. Keys are
+  // `<group>|<heading>`. A sub-group starts closed (opening Masters lists only the sub-master headings; a click opens that one),
+  // except the one holding the current screen. subState holds what the user toggled: key -> true (open) / false (closed).
+  const [subState, setSubState] = useState(() => ({}))
+  const toggleSub = (key, now) => setSubState((prev) => ({ ...prev, [key]: !now }))
   const { user, logout } = useAuth()
   const confirm = useConfirm()
   // Which database this session is talking to (shown in the header), and the financial year it works in.
@@ -348,6 +353,17 @@ export default function AppShellLayout() {
     let activeType = grouped.find((g) => g.items.some((item) => isCurrentPath(routeFor(item))))?.type
     if (!activeType && isCurrentPath('/settings')) activeType = 'Administration'
     if (activeType) setOpenGroups((prev) => (prev.has(activeType) && prev.size === 1 ? prev : new Set([activeType])))
+    const activeGroup = grouped.find((g) => g.type === activeType)
+    if (activeGroup) {
+      let head = null
+      for (const item of activeGroup.items) {
+        if (item._heading) head = item._plain ? null : item.caption
+        else if (head && isCurrentPath(routeFor(item))) {
+          const key = `${activeType}|${head}`
+          setSubState((prev) => (prev[key] === true ? prev : { ...prev, [key]: true })) // opening a screen opens the sub-group that holds it
+        }
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, menu])
 
@@ -589,6 +605,7 @@ export default function AppShellLayout() {
             {grouped.map((g) => (
               <RailGroup key={g.type} label={g.type} icon={groupIcon(g.type)} active={g.items.some((item) => isCurrentPath(routeFor(item)))}>
                 {g.items.map((item) => {
+                  if (item._plain) return <Menu.Divider key={item.menu_item_id} />
                   if (item._heading) return <Menu.Label key={item.menu_item_id}>{item.caption}</Menu.Label>
                   const to = routeFor(item)
                   return (
@@ -640,15 +657,22 @@ export default function AppShellLayout() {
                 />
                 <Collapse in={openGroups.has(g.type)}>
                   <div className="vt-side-sub">
-                    {g.items.map((item) =>
-                      item._heading ? (
-                        <Text key={item.menu_item_id} size="xs" fw={700} c="#D9B9A3" px="xs" pt={8} pb={2} style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>
-                          {item.caption}
-                        </Text>
-                      ) : (
-                        renderItem(routeFor(item), item.caption)
+                    {sectionsOf(g.items).map((sec, i) => {
+                      if (!sec.heading) return <div key={`s${i}`}>{sec.items.map((item) => renderItem(routeFor(item), item.caption))}</div>
+                      const key = `${g.type}|${sec.heading.caption}`
+                      const isOpen = subState[key] ?? sec.items.some((item) => isCurrentPath(routeFor(item)))
+                      return (
+                        <div key={sec.heading.menu_item_id}>
+                          <UnstyledButton className="vt-side-subhead" onClick={() => toggleSub(key, isOpen)} w="100%" px="xs" aria-expanded={isOpen}>
+                            <Group justify="space-between" wrap="nowrap" gap={4}>
+                              <Text size="xs" fw={700} c="#D9B9A3" style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>{sec.heading.caption}</Text>
+                              <ChevronDown size={12} color="#D9B9A3" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} aria-hidden />
+                            </Group>
+                          </UnstyledButton>
+                          <Collapse in={isOpen}>{sec.items.map((item) => renderItem(routeFor(item), item.caption))}</Collapse>
+                        </div>
                       )
-                    )}
+                    })}
                   </div>
                 </Collapse>
               </div>
@@ -736,10 +760,26 @@ export default function AppShellLayout() {
         .vt-rail-btn[data-active] { background: rgba(244,225,166,0.10); color: #F4E1A6; box-shadow: inset 3px 0 0 #F4E1A6; }
         .vt-rail-sep { width: 28px; height: 1px; background: rgba(244,225,166,0.25); margin: 4px 0; }
         .vt-side-sub { margin: 2px 0 6px 14px; padding-left: 6px; border-left: 1px solid rgba(244,225,166,0.25); }
+        .vt-side-subhead { border-radius: 8px; min-height: 30px; padding-top: 8px; padding-bottom: 4px; transition: background .15s; }
+        .vt-side-subhead:hover { background: rgba(244,225,166,0.08); }
         .vt-side-head:hover { background: rgba(244,225,166,0.08); }
       `}</style>
     </AppShell>
   )
+}
+
+// Splits a group's items into [ungrouped items before the first heading] and one section per `_heading` row.
+function sectionsOf(items) {
+  const out = []
+  for (const item of items) {
+    if (item._plain) out.push({ heading: null, items: [] })
+    else if (item._heading) out.push({ heading: item, items: [] })
+    else {
+      if (!out.length) out.push({ heading: null, items: [] })
+      out[out.length - 1].items.push(item)
+    }
+  }
+  return out
 }
 
 // Collapsible group heading for the sidebar (a real button with aria-expanded, >= 36px tall).

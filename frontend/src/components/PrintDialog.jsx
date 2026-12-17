@@ -85,12 +85,14 @@ export default function PrintDialog({ opened, onClose, docId, recordId, title, i
     return groups
   }, [format, agent])
 
-  // default target (until the user picks one): this PC's remembered printer, else the format's own printer, else this PC's default, else the browser
+  // default target (until the user picks one): the format's own printer, else this PC's remembered printer, else this PC's default, else the browser
   useEffect(() => {
     if (!opened || !format || targetTouched) return
     const remembered = getRememberedPrinter()
-    if (agent?.printers?.length && remembered && agent.printers.includes(remembered)) setTarget(`pc:${remembered}`)
+    // the print option's own Direct Printer first (through this PC's agent when this PC has it), then what the user last picked here
+    if (format.printer_name && agent?.printers?.includes(format.printer_name)) setTarget(`pc:${format.printer_name}`)
     else if (format.printer_name) setTarget(SERVER)
+    else if (agent?.printers?.length && remembered && agent.printers.includes(remembered)) setTarget(`pc:${remembered}`)
     else if (agent?.printers?.length) setTarget(`pc:${agent.default || agent.printers[0]}`)
     else setTarget(BROWSER)
   }, [opened, format, agent, targetTouched])

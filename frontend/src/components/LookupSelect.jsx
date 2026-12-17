@@ -49,6 +49,7 @@ function LookupSelect({ docId, field, ledgerPicker, label, ariaLabel, required, 
       key={disabled ? `ro-${value}` : undefined} // a read-only box has no typing or focus to lose: start it afresh whenever its value changes
       label={label}
       aria-label={ariaLabel}
+      data-fldcode={field || undefined}
       required={required}
       disabled={disabled}
       error={error || (notFound ? 'Not found' : undefined)}

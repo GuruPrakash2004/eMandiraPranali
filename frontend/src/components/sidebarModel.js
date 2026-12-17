@@ -23,6 +23,8 @@ export function buildSidebar(menu) {
       }
       const sub = m.subgroup || ''
       if (sub && sub !== sec.sub) sec.items.push({ menu_item_id: `h-${label}-${sub}`, caption: sub, _heading: true })
+      // an entry with no sub-group that follows a sub-group is NOT part of it: mark where the heading's items end
+      else if (!sub && sec.sub) sec.items.push({ menu_item_id: `e-${label}-${m.menu_item_id}`, caption: '', _heading: true, _plain: true })
       sec.sub = sub
       sec.items.push(m)
     })

@@ -36,7 +36,9 @@ STATE_PATH = MEDIA_DIR / "welcome.json"
 # Clips that ship with the frontend: files in frontend/public/welcome/library are served by the web server itself (Vite in development,
 # the built dist in production), not streamed through this API, so playback is as smooth as the built-in clips. A library entry points
 # at such a file with "static" (fixed folder, never user input).
-IMPORT_DIR = MEDIA_DIR.parent.parent / "frontend" / "public" / "welcome" / "library"
+_FRONT = MEDIA_DIR.parent.parent / "frontend"
+# Development keeps the clips in frontend/public; an installed copy only has the built site (frontend/dist), which holds the same files.
+IMPORT_DIRS = (_FRONT / "public" / "welcome" / "library", _FRONT / "dist" / "welcome" / "library")
 STATIC_PREFIX = "/welcome/library/"
 MAX_BYTES = 60 * 1024 * 1024  # 60 MB
 BUILTIN = "builtin"
@@ -94,7 +96,8 @@ def _load() -> dict:
 
 def _path(v: dict) -> Path:
     if v.get("static"):  # shipped with the frontend: the file sits in its public folder
-        return IMPORT_DIR / Path(v["static"]).name
+        name = Path(v["static"]).name
+        return next((d / name for d in IMPORT_DIRS if (d / name).is_file()), IMPORT_DIRS[0] / name)
     return LIB_DIR / v["file"]
 
 
@@ -304,13 +307,14 @@ def import_folder(user: CurrentUser = Depends(get_current_user)):
     copied into welcome_media (same file name) is switched to the shipped file, keeping its name and tick, and the copy is deleted.
     """
     _require_admin(user)
-    if not IMPORT_DIR.is_dir():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "The frontend/public/welcome/library folder was not found next to the application")
+    import_dir = next((d for d in IMPORT_DIRS if d.is_dir() and any(d.glob("*.mp4"))), None)
+    if import_dir is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The welcome/library folder (frontend/dist or frontend/public) was not found next to the application")
     added, converted, skipped = 0, 0, []
     with _lock:
         st = _load()
         by_source = {v.get("source", ""): v for v in st["videos"] if v.get("source")}
-        for src in sorted(IMPORT_DIR.glob("*.mp4")):
+        for src in sorted(import_dir.glob("*.mp4")):
             size = src.stat().st_size
             if size > MAX_BYTES:
                 skipped.append(f"{src.name} (over 60 MB)")

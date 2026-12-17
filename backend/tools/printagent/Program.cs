@@ -306,7 +306,12 @@ namespace VTemplePrintAgent
                         e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
                         e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
                         e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-                        e.Graphics.DrawImage(img, new Rectangle(0, 0, bounds.Width, bounds.Height));
+                        // Real size, top-left: when the driver has no paper of the receipt's size its page is larger, and stretching the
+                        // image over it would distort the receipt. Only shrink when the receipt is wider than the sheet.
+                        double wIn = job.Pages[pageIndex].WidthPt / 72.0 * 100.0, hIn = job.Pages[pageIndex].HeightPt / 72.0 * 100.0;
+                        double scale = (bounds.Width > 0 && wIn > bounds.Width) ? bounds.Width / wIn : 1.0;
+                        e.Graphics.PageUnit = GraphicsUnit.Display;
+                        e.Graphics.DrawImage(img, new RectangleF(0, 0, (float)(wIn * scale), (float)(hIn * scale)));
                         pageIndex++;
                         e.HasMorePages = pageIndex < images.Count;
                     };
