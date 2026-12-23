@@ -6,7 +6,7 @@ the Database Settings panel points the app at another database, whatever is miss
 feature works without anyone running scripts.
 
 Strict limits, so the legacy EXE keeps working side by side:
-  * only the four tables below are ever created (new tables; no existing table or column is touched);
+  * only the tables below are ever created (new tables; no existing table or column is touched);
   * each is `IF NOT EXISTS`, so running it again does nothing;
   * two extra data rows: the "Ask the Data" and "Seva Analytics" menu entries (same shape as the other web-only menu rows), each only when absent;
   * missing COLUMNS of tables the database already has are added (add_missing_columns), from app/core/schema_manifest.json
@@ -81,6 +81,29 @@ _TABLES: dict[str, str] = {
             AddedOn       datetime       NOT NULL DEFAULT (GETDATE())
         );
         CREATE INDEX IX_WebSplitPayment_Doc ON dbo.WebSplitPayment (DocType, DocID)""",
+    "WebPrintLog": """
+        CREATE TABLE dbo.WebPrintLog (
+            PrintID       int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+            AtUtc         datetime2      NOT NULL DEFAULT (SYSUTCDATETIME()),
+            AtLocal       datetime       NOT NULL DEFAULT (GETDATE()),
+            UserCode      nvarchar(100)  NULL,
+            DocID         int            NOT NULL,
+            DocName       nvarchar(200)  NULL,
+            RecordID      int            NOT NULL,
+            BillNo        nvarchar(60)   NULL,
+            PartyName     nvarchar(200)  NULL,
+            Amount        numeric(18,2)  NULL,
+            BillDate      datetime       NULL,
+            EnteredBy     nvarchar(50)   NULL,
+            OptionName    nvarchar(200)  NULL,
+            Kind          varchar(10)    NOT NULL,
+            CopyNo        int            NOT NULL,
+            Channel       varchar(20)    NULL,
+            Watermarked   char(1)        NOT NULL DEFAULT ('N'),
+            ClientInfo    nvarchar(200)  NULL
+        );
+        CREATE INDEX IX_WebPrintLog_Record ON dbo.WebPrintLog (DocID, RecordID, PrintID);
+        CREATE INDEX IX_WebPrintLog_Day ON dbo.WebPrintLog (AtLocal DESC) INCLUDE (UserCode, Kind, CopyNo)""",
 }
 
 _ASK_MENU = """

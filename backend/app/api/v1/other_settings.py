@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.engine import Connection
 
+from app.core import audit
 from app.core.db import get_conn, with_transaction
 from app.core.security import CurrentUser, get_current_user
 from app.services import other_settings as svc
+from app.services import print_audit_settings
 
 router = APIRouter(prefix="/settings/other", tags=["settings"])
 
@@ -245,6 +247,30 @@ def put_misc(body: MiscSettings, _: CurrentUser = Depends(admin)):
     with with_transaction() as conn:
         svc.save_misc(conn, body.model_dump())
     return {"message": "Updated successfully."}
+
+
+# -- Reprint Monitoring (fraud control: counts/logs every print, stamps duplicates "DUPLICATE COPY #n")
+class PrintAuditSettings(BaseModel):
+    enabled: bool = False
+    attention_copies: int = 3
+
+
+@router.get("/print-audit")
+def get_print_audit(_: CurrentUser = Depends(admin)):
+    return print_audit_settings.get()
+
+
+@router.put("/print-audit")
+def put_print_audit(body: PrintAuditSettings, user: CurrentUser = Depends(admin)):
+    before = print_audit_settings.get()
+    st = print_audit_settings.save(body.model_dump())
+    if before.get("enabled") != st.get("enabled"):
+        with with_transaction() as conn:
+            audit.record(
+                conn, entity="PrintAudit", entity_id=0, action="M", user_code=user.user_code,
+                details=f"Reprint monitoring turned {'ON' if st['enabled'] else 'OFF'}",
+            )
+    return {"message": "Updated successfully.", **st}
 
 
 # -- Master Settings (same switches for the master documents)

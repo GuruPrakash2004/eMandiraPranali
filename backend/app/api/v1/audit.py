@@ -19,8 +19,32 @@ from sqlalchemy.engine import Connection
 
 from app.core.db import get_conn, limit_clause
 from app.core.security import CurrentUser, get_current_user
+from app.services import print_audit
 
 router = APIRouter(prefix="/audit-log", tags=["audit-log"])
+
+
+def _require_admin(user: CurrentUser) -> None:
+    if user.user_code.strip().upper() != "ADMIN":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only ADMIN can see the Reprint Monitor")
+
+
+@router.get("/prints/summary")
+def print_audit_summary(
+    from_date: date | None = Query(None),
+    to_date: date | None = Query(None),
+    conn: Connection = Depends(get_conn),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Reprint Monitor (ADMIN only): plain-language sentences, not a raw log — see app/services/print_audit.py."""
+    _require_admin(user)
+    return print_audit.summary(conn, from_date, to_date)
+
+
+@router.get("/prints/bill/{doc_id}/{record_id}")
+def print_audit_bill_history(doc_id: int, record_id: int, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
+    _require_admin(user)
+    return print_audit.bill_history(conn, doc_id, record_id)
 
 
 @router.get("/filters")

@@ -607,6 +607,53 @@ function MiscDialog({ onClose }) {
 
 export const MasterSettingsDialog = (props) => <TransactionSettingsDialog {...props} kind="master" />
 
+// ------------------------------------------------------------------------------------------------ Reprint Monitoring
+/**
+ * Fraud control: every print/reprint is counted and logged, and a slip beyond the first copy comes out stamped
+ * "DUPLICATE COPY #n". Off by default so an upgrade never starts writing to every print unannounced. See
+ * backend/app/services/print_audit_settings.py and the Reprint Monitor page (Administration > Reprint Monitor, ADMIN only).
+ */
+export function PrintAuditDialog({ onClose }) {
+  const { data } = useQuery({ queryKey: ['other-print-audit'], queryFn: api.getPrintAudit, staleTime: 0 })
+  const [f, setF] = useState(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { if (data) setF(data) }, [data])
+  async function save() {
+    setSaving(true)
+    try {
+      const r = await api.savePrintAudit(f)
+      ok(r.message)
+      onClose()
+    } catch (e) { fail(say(e, 'Error during save')) } finally { setSaving(false) }
+  }
+  return (
+    <Modal opened onClose={onClose} size="md" radius="lg" title={<Title>Reprint Monitoring</Title>}>
+      {!f ? <Text size="sm" c="dimmed">Loading...</Text> : (
+        <Stack gap="sm">
+          <Text size="sm" c="dimmed">
+            Counts every print of a bill, stamps "DUPLICATE COPY #n" on the 2nd print onward, and lists what needs
+            attention on the Reprint Monitor page (Administration menu, ADMIN only).
+          </Text>
+          <Checkbox color="kumkum" label="Enable reprint monitoring" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.currentTarget.checked })} />
+          <NumberInput
+            label="Flag a bill after this many prints"
+            description="Shown on the Reprint Monitor's 'Needs attention' list"
+            min={2}
+            hideControls
+            disabled={!f.enabled}
+            value={f.attention_copies}
+            onChange={(v) => setF({ ...f, attention_copies: Number(v) || 3 })}
+          />
+          <Group justify="flex-end">
+            <Button color="kumkum" leftSection={<Save size={16} />} loading={saving} onClick={save}>Save</Button>
+            <Button variant="default" onClick={onClose}>Cancel</Button>
+          </Group>
+        </Stack>
+      )}
+    </Modal>
+  )
+}
+
 // ------------------------------------------------------------------------------------------------------ Filter Settings
 /** Legacy FrmUtlFilterSettings: for a master or transaction document, which text columns its search can be filtered on. */
 export function FilterSettingsDialog({ onClose }) {

@@ -36,6 +36,7 @@ const StockLedgerReportPage = lazy(() => import('./features/inventory/StockLedge
 const PdfGeneratorPage = lazy(() => import('./features/reports/PdfGeneratorPage'))
 const AuditTrailPage = lazy(() => import('./features/audit/AuditTrailPage'))
 const AuditLogPage = lazy(() => import('./features/audit/AuditLogPage'))
+const ReprintMonitorPage = lazy(() => import('./features/audit/ReprintMonitorPage'))
 const AskDataPage = lazy(() => import('./features/askdata/AskDataPage'))
 const AnalyticsHubPage = lazy(() => import('./features/analytics/AnalyticsHubPage'))
 const DailySalesPage = lazy(() => import('./features/tradeReports/SalesReports').then((m) => ({ default: m.DailySalesPage })))
@@ -137,6 +138,7 @@ export default function App() {
           <Route path="/utilities/attendance-monthly" element={<AttendanceMonthlyPage />} />
           <Route path="/audit-trail" element={<AuditTrailPage />} />
           <Route path="/audit-log" element={<AuditLogPage />} />
+          <Route path="/reprint-monitor" element={<ReprintMonitorPage />} />
           <Route path="/ask-data" element={<AskDataPage />} />
           <Route path="/analytics-hub" element={<AnalyticsHubPage />} />
           <Route path="/reports/daily-sales" element={<DailySalesPage />} />

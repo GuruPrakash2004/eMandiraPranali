@@ -35,6 +35,9 @@ export const saveTrnSettings = (docId, values, kind) => put(`${B}/${base(kind)}/
 export const getMisc = () => get(`${B}/misc`)
 export const saveMisc = (body) => put(`${B}/misc`, body)
 
+export const getPrintAudit = () => get(`${B}/print-audit`)
+export const savePrintAudit = (body) => put(`${B}/print-audit`, body)
+
 export const listFilterDocuments = (kind) => get(`${B}/filter-settings/documents`, { params: { kind } })
 export const getFilter = (docId) => get(`${B}/filter-settings/${docId}`)
 export const saveFilter = (docId, items) => put(`${B}/filter-settings/${docId}`, items)

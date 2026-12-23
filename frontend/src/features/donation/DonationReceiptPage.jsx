@@ -258,11 +258,9 @@ export default function DonationReceiptPage() {
       notifications.show({ message: 'Save or cancel the edit first', color: 'yellow' })
       return false
     }
-    // no saved receipt has it: a NEW entry takes this number, and the ones after it continue from it (500, 501, 502 ...)
-    if (viewId || idle) startNew()
-    setBillSeq(Number(n))
-    notifications.show({ message: `This entry will be saved as number ${Number(n)}; the next ones continue from it`, color: 'teal' })
-    return true
+    // no saved receipt has that number: say so and leave it to the user to press New and enter it themselves — never create one silently
+    notifications.show({ message: `Donation receipt number ${Number(n)} does not exist. Press New to start a fresh entry.`, color: 'red' })
+    return false
   }
   // Copy From: the chosen saved receipt's details become a new entry (nothing is opened for viewing)
   async function copyFrom(id) {

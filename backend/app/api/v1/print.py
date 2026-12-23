@@ -17,13 +17,13 @@ from dataclasses import dataclass
 from datetime import date
 
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.engine import Connection
 
 from app.core.db import get_conn, get_engine
 from app.core.security import CurrentUser, check_right, get_current_user, require_right_from_path
 from app.meta.menu import RIGHT_PRINT
-from app.print import service_printer, indic_fix, page_fit, pdf_generator, print_agent, print_prefs, render_cache, rpt_bridge, rpt_print, voucher_print
+from app.print import print_log, print_mark, service_printer, indic_fix, page_fit, pdf_generator, print_agent, print_prefs, render_cache, rpt_bridge, rpt_print, voucher_print
 from app.print.rpt_registry import get_option, list_options
 
 router = APIRouter(prefix="/print", tags=["print"])
@@ -53,13 +53,18 @@ def _render_fitted(job: rpt_print.PrintJob) -> tuple[bytes, page_fit.Page]:
     return fitted
 
 
-def _print_job_direct(job: rpt_print.PrintJob) -> None:
+def _print_job_direct(job: rpt_print.PrintJob, mark: "print_log.Mark | None" = None) -> None:
     """Direct print on the print service PC. A custom roll size (3-inch receipts) is not a paper every thermal driver has, and
     Crystal's own PrintToPrinter then puts the receipt small in a corner of the driver's page; those go as a raster of the
-    fitted page at its real size instead (the same page the preview and the Print Agent show). Named sizes (A4...) are unchanged."""
-    if rpt_bridge.print_to_printer(job):
+    fitted page at its real size instead (the same page the preview and the Print Agent show). Named sizes (A4...) are unchanged.
+
+    `mark.copy_no > 1` (a logged duplicate) always takes the raster branch too: Crystal prints the .rpt directly and the PDF
+    never returns to this process, so a duplicate sent straight to `print_to_printer` could never be stamped."""
+    if (mark is None or mark.copy_no <= 1) and rpt_bridge.print_to_printer(job):
         return
-    pdf, _page = _render_fitted(job)
+    pdf, page = _render_fitted(job)
+    if mark and mark.copy_no > 1:
+        pdf, page = print_mark.stamp(pdf, mark, page)
     rpt_bridge.print_raster(job.printer_name, print_agent.pdf_to_pages(pdf, bilevel=True), job.copies)
 
 
@@ -108,6 +113,44 @@ def _rendered_many(conn: Connection, body: "PrintRequest") -> _Done:
 
 def _render(conn: Connection, job: rpt_print.PrintJob) -> bytes:
     return _render_fitted(job)[0]
+
+
+def _client_info(request: "Request | None") -> str | None:
+    try:
+        return request.client.host if request and request.client else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _log_and_stamp(
+    conn: Connection,
+    *,
+    user: CurrentUser,
+    doc_id: int,
+    ids: list[int],
+    option_name: str,
+    kind: str,
+    channel: str | None,
+    pdf: bytes,
+    page: page_fit.Page,
+    request: "Request | None" = None,
+) -> tuple[bytes, page_fit.Page]:
+    """Reprint-fraud control: count/log every print (one WebPrintLog row per record id), then stamp the PDF when any
+    of them is a duplicate. A no-op, returning (pdf, page) unchanged, when Reprint Monitoring is off or unavailable.
+    Called from the endpoint body on a LOCAL variable, never from _rendered/_render_fitted (the render cache)."""
+    worst: print_log.Mark | None = None
+    ci = _client_info(request)
+    for rec_id in ids:
+        mark = print_log.record(conn, doc_id=doc_id, record_id=rec_id, option_name=option_name, user_code=user.user_code, kind=kind, channel=channel, client_info=ci)
+        if mark and (worst is None or mark.copy_no > worst.copy_no):
+            worst = mark
+    conn.commit()
+    if worst and worst.copy_no > 1:
+        pdf, page = print_mark.stamp(pdf, worst, page)
+        for rec_id in ids:
+            print_log.mark_watermarked(conn, worst, doc_id, rec_id)
+        conn.commit()
+    return pdf, page
 
 
 @router.get("/options")
@@ -159,19 +202,33 @@ class PreferenceRequest(BaseModel):
     option_name: str
 
 
+@router.get("/{doc_id}/counts")
+def print_counts(doc_id: int, ids: str, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
+    """{record_id: times printed} for the rows in `ids` (comma-separated) - feeds the "printed N×" badge on Recent lists.
+    {} when Reprint Monitoring is off/unavailable, so the badge just doesn't show (never an error)."""
+    from app.services import print_audit_settings
+
+    if not print_audit_settings.enabled():
+        return {}
+    record_ids = [int(i) for i in ids.split(",") if i.strip().isdigit()]
+    return print_log.counts(conn, doc_id, record_ids)
+
+
 @router.post("/render")
-def render_pdf(body: PrintRequest, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
+def render_pdf(body: PrintRequest, request: Request, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
     """The document as a PDF (rendered by the bridge from the original .rpt)."""
     check_right(conn, user, body.doc_id, RIGHT_PRINT)
     done = _rendered_many(conn, body)
+    ids = [done.doc_id_value, *[i for i in dict.fromkeys(body.more_ids) if i != done.doc_id_value]]
+    pdf, page = _log_and_stamp(conn, user=user, doc_id=body.doc_id, ids=ids, option_name=done.option_name, kind="BROWSER", channel="browser", pdf=done.pdf, page=done.page, request=request)
     return Response(
-        content=done.pdf,
+        content=pdf,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{body.doc_id}-{done.doc_id_value}.pdf"',
             "X-Print-Format": done.option_name,
-            "X-Page-Width-Pt": str(done.page.width_pt),
-            "X-Page-Height-Pt": str(done.page.height_pt),
+            "X-Page-Width-Pt": str(page.width_pt),
+            "X-Page-Height-Pt": str(page.height_pt),
             "Access-Control-Expose-Headers": "X-Print-Format, X-Page-Width-Pt, X-Page-Height-Pt",
         },
     )
@@ -224,17 +281,23 @@ def prefetch_preview(body: PrefetchRequest, conn: Connection = Depends(get_conn)
 
 
 @router.post("/preview")
-def render_preview(body: PrintRequest, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
+def render_preview(body: PrintRequest, request: Request, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
     """
     What the print dialog shows: the report's pages as PNG images at their real shape (no PDF-viewer chrome, so nothing is
     stretched or framed), plus the same PDF (base64) for the browser's Print. One render of the original .rpt.
+
+    Logged and stamped like every other print path: a cashier previewing, then printing via the browser's own Ctrl+P
+    (bypassing /print entirely), must still see - and leave behind - a counted, stamped duplicate.
     """
     check_right(conn, user, body.doc_id, RIGHT_PRINT)
     t_all = time.perf_counter()
     done = _rendered_many(conn, body)
-    pages = _preview_pages(body.doc_id, done) if not body.more_ids else _timed_pages(done.pdf)
+    ids = [done.doc_id_value, *[i for i in dict.fromkeys(body.more_ids) if i != done.doc_id_value]]
+    pdf, _page = _log_and_stamp(conn, user=user, doc_id=body.doc_id, ids=ids, option_name=done.option_name, kind="PREVIEW", channel="browser", pdf=done.pdf, page=done.page, request=request)
+    stamped = pdf is not done.pdf
+    pages = _preview_pages(body.doc_id, done) if (not body.more_ids and not stamped) else _timed_pages(pdf)
     print(f"[print] preview doc {body.doc_id} total {time.perf_counter() - t_all:.2f}s", flush=True)
-    return {"format": done.option_name, "pdf": base64.b64encode(done.pdf).decode("ascii"), "pages": pages}
+    return {"format": done.option_name, "pdf": base64.b64encode(pdf).decode("ascii"), "pages": pages}
 
 
 @router.put("/preference")
@@ -247,9 +310,10 @@ def save_preference(body: PreferenceRequest, conn: Connection = Depends(get_conn
 
 
 @router.post("/print")
-def print_to_server_printer(body: DirectPrintRequest, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
+def print_to_server_printer(body: DirectPrintRequest, request: Request, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
     """Direct print on the print service's PC (legacy operation "D"): no dialog. Counter-PC printers go via the Print Agent."""
     check_right(conn, user, body.doc_id, RIGHT_PRINT)
+    ci = _client_info(request)
     for rec_id in dict.fromkeys([body.doc_id_value, *body.more_ids]) if body.more_ids else [body.doc_id_value]:  # the bills of one entry, in order
         with voucher_print.print_lock_for(conn, body.doc_id):
             job = _job(conn, body.doc_id, rec_id, doc_no=body.doc_no, option_name=body.option_name, ctrl_click=body.ctrl_click, copies=body.copies)
@@ -257,7 +321,12 @@ def print_to_server_printer(body: DirectPrintRequest, conn: Connection = Depends
                 job.printer_name = body.printer_name.strip()
             if not job.printer_name:  # Print Click = Direct Print with no Direct Printer name: this PC's chosen / default printer
                 job.printer_name = service_printer.configured() or service_printer.current_default()
-            _print_job_direct(job)
+            mark = print_log.record(conn, doc_id=body.doc_id, record_id=job.doc_id_value, option_name=job.option_name, user_code=user.user_code, kind="PRINT", channel="server", client_info=ci)
+            conn.commit()
+            _print_job_direct(job, mark)
+            if mark and mark.copy_no > 1:
+                print_log.mark_watermarked(conn, mark, body.doc_id, job.doc_id_value)
+                conn.commit()
     return {"message": "Sent to printer", "printer_name": job.printer_name, "copies": job.copies}
 
 
@@ -346,13 +415,15 @@ def set_print_preference(
 
 
 @router.get("/{doc_id}/{option_name}/{record_id}/preview", dependencies=[Depends(require_right_from_path(RIGHT_PRINT))])
-def preview(doc_id: int, option_name: str, record_id: int, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
-    return Response(content=_rendered(conn, doc_id, record_id, option_name=option_name).pdf, media_type="application/pdf")
+def preview(doc_id: int, option_name: str, record_id: int, request: Request, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
+    done = _rendered(conn, doc_id, record_id, option_name=option_name)
+    pdf, _page = _log_and_stamp(conn, user=user, doc_id=doc_id, ids=[record_id], option_name=option_name, kind="BROWSER", channel="browser", pdf=done.pdf, page=done.page, request=request)
+    return Response(content=pdf, media_type="application/pdf")
 
 
 @router.get("/{doc_id}/{option_name}/{record_id}/pages", dependencies=[Depends(require_right_from_path(RIGHT_PRINT))])
 def pages_for_local_agent(
-    doc_id: int, option_name: str, record_id: int, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)
+    doc_id: int, option_name: str, record_id: int, request: Request, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)
 ):
     """
     Same render as /preview, but rasterised to PNG pages (real paper size in
@@ -360,13 +431,19 @@ def pages_for_local_agent(
     app/print/print_agent.py and backend/tools/printagent/README.md. The
     browser fetches this, then POSTs the pages straight to
     http://127.0.0.1:8787/print on the PC it's running on.
+
+    This is the counter's actual Print button for most sevas (the Print Agent path), so it is logged/stamped exactly
+    like /print and /preview.
     """
     done = _rendered(conn, doc_id, record_id, option_name=option_name)
-    return {
-        "pages": render_cache.cache.get_or_compute(("pages-bw", doc_id, record_id, option_name, print_agent.RASTER_DPI), lambda: print_agent.pdf_to_pages(done.pdf, bilevel=True)),
-        "copies": done.copies,
-        "name": f"{doc_id}-{record_id}",
-    }
+    pdf, _page = _log_and_stamp(conn, user=user, doc_id=doc_id, ids=[record_id], option_name=option_name, kind="PRINT", channel="agent", pdf=done.pdf, page=done.page, request=request)
+    stamped = pdf is not done.pdf
+    pages = (
+        print_agent.pdf_to_pages(pdf, bilevel=True)
+        if stamped
+        else render_cache.cache.get_or_compute(("pages-bw", doc_id, record_id, option_name, print_agent.RASTER_DPI), lambda: print_agent.pdf_to_pages(done.pdf, bilevel=True))
+    )
+    return {"pages": pages, "copies": done.copies, "name": f"{doc_id}-{record_id}"}
 
 
 @router.get("/agent")
@@ -420,9 +497,14 @@ def bulk_pdf(
 
 
 @router.post("/{doc_id}/{option_name}/{record_id}/print-direct", dependencies=[Depends(require_right_from_path(RIGHT_PRINT))])
-def print_direct(doc_id: int, option_name: str, record_id: int, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(get_current_user)):
+def print_direct(doc_id: int, option_name: str, record_id: int, request: Request, conn: Connection = Depends(get_conn), user: CurrentUser = Depends(get_current_user)):
     """Silent print straight to the option's configured printer (no browser dialog) — for the thermal counter."""
     with voucher_print.print_lock_for(conn, doc_id):
         job = _job(conn, doc_id, record_id, option_name=option_name)
-        _print_job_direct(job)
+        mark = print_log.record(conn, doc_id=doc_id, record_id=record_id, option_name=option_name, user_code=user.user_code, kind="PRINT", channel="server", client_info=_client_info(request))
+        conn.commit()
+        _print_job_direct(job, mark)
+        if mark and mark.copy_no > 1:
+            print_log.mark_watermarked(conn, mark, doc_id, record_id)
+            conn.commit()
     return {"message": "Sent to printer"}

@@ -181,6 +181,7 @@ const EXTRA_SEARCH_LINKS = [
   { caption: 'Ask the Data', to: '/ask-data', group: 'Reports', adminOnly: true, keywords: 'ai question sql chart query natural language' },
   { caption: 'Seva Analytics', to: '/analytics-hub', group: 'Reports', keywords: 'dashboard google sheet seva income popular forecast insights' },
   { caption: 'Audit Trail', to: '/audit-trail', group: 'Administration', adminOnly: true, keywords: 'log history who changed' },
+  { caption: 'Reprint Monitor', to: '/reprint-monitor', group: 'Administration', adminOnly: true, keywords: 'reprint duplicate fraud cashier print count watermark' },
   { caption: 'Import from Excel', to: '/settings/import-excel', group: 'Administration', adminOnly: true, keywords: 'upload xls bulk import' },
   { alias: true, caption: 'Admin Master', to: '/settings/admin-master', group: 'Administration', adminOnly: true, keywords: 'settings administration' },
   { alias: true, caption: 'Users', to: '/settings/admin-master', group: 'Admin Master', adminOnly: true, keywords: 'user accounts password reset add staff' },
