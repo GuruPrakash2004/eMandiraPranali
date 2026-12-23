@@ -175,7 +175,7 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
 
   // the months always fit the calendar box without scrolling: 12 -> 4 x 3, fewer months -> fewer, larger cards
   const n = months.length
-  const cols = n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 2 : n <= 6 ? 3 : n <= 9 ? 3 : 4
+  const cols = Math.max(1, Math.min(n, 6))
   const rows = Math.ceil(n / cols)
 
   // a day on the calendar: Panchanga days carry their temple symbol instead of a colour
@@ -197,7 +197,7 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
         onClick={() => { setMonthOf(m.format('YYYY-MM')); toggleDay(iso) }}
       >
         <span className="vt-num">{dayjs(iso).date()}</span>
-        {ev && <span className="vt-sd-sym"><PanchangaSymbol name={ev.names?.[0] || ev.name} size={11} /></span>}
+        {ev && <span className="vt-sd-sym"><PanchangaSymbol name={ev.names?.[0] || ev.name} size={9} /></span>}
       </button>
     )
   }
@@ -257,9 +257,10 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
               <TextInput size="xs" label="Date Text" description="Printed on the receipt" value={text} maxLength={250} onChange={(e) => setText(e.currentTarget.value)} mb={4} />
               <div className="vt-sd-list">
                 {list.length === 0 ? <Text size="sm" c="dimmed" p="xs">No dates yet. Click a day on the calendar or use the tools.</Text> : (
-                  <Stack gap={3}>
+                  <Stack gap={8}>
                     {list.map((d, i) => (
                       <div key={i} className={`vt-sd-row${sel === i ? ' sel' : ''}`} onClick={() => setSel(i)}>
+                        <span className="vt-sd-no">{i + 1}</span>
                         <DateInput size="xs" aria-label={`Date ${i + 1}`} valueFormat="DD/MM/YYYY" w={112} value={d.perform_date ? dayjs(d.perform_date).toDate() : null} onChange={(v) => { if (v) { setList((l) => l.map((x, xi) => (xi === i ? { ...x, perform_date: isoDate(v) } : x))); setText(ASSORTED) } }} />
                         <span className="vt-sd-rowsym">{eventOf[d.perform_date] ? <PanchangaSymbol name={eventOf[d.perform_date].names?.[0] || eventOf[d.perform_date].name} size={18} /> : null}</span>
                         <TextInput size="xs" aria-label={`Remarks ${i + 1}`} placeholder="Remarks" style={{ flex: 1, minWidth: 0 }} value={d.remarks} onFocus={() => setSel(i)} onChange={(e) => { const v = e.currentTarget.value; setList((l) => l.map((x, xi) => (xi === i ? { ...x, remarks: v } : x))) }} />
@@ -340,30 +341,32 @@ const CSS = `
 .vt-sd { display:flex; flex-direction:column; flex:1; min-height:0; }
 .vt-sd-head { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; background:linear-gradient(160deg,var(--vt-g1),var(--vt-g3)); color:#FBF6EC; border-radius:var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0; flex-wrap:wrap; }
 .vt-sd-title { font-family:Marcellus,Georgia,serif; font-size:18px; color:#F4E1A6; }
-.vt-sd-body { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:10px; padding:10px 14px; overflow:auto; }
+.vt-sd-body { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); gap:10px; padding:10px 14px; overflow:auto; }
 .vt-sd-cal { min-height:0; min-width:0; overflow:hidden; border:1px solid var(--vt-line); border-radius:12px; background:var(--vt-sandal); display:flex; flex-direction:column; }
 .vt-sd-months { flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(var(--sd-cols,4),minmax(0,1fr)); grid-template-rows:repeat(var(--sd-rows,3),minmax(0,1fr)); gap:8px; padding:8px; }
 .vt-sd-month { min-height:0; min-width:0; display:flex; flex-direction:column; background:var(--vt-surface); border:1px solid var(--vt-line); border-radius:10px; padding:6px 8px 8px; transition:box-shadow .15s ease,border-color .15s ease; }
-.vt-sd-month .vt-sd-grid { flex:1 1 0; min-height:0; grid-template-rows:auto repeat(6,minmax(0,1fr)); gap:4px 2px; }
+.vt-sd-month .vt-sd-grid { flex:1 1 0; min-height:0; grid-template-rows:auto repeat(6,minmax(0,1fr)); gap:0 2px; }
 .vt-sd-month.cur { border-color:var(--vt-accent); box-shadow:0 0 0 1px var(--vt-accent) inset; }
 .vt-sd-mtitle { font-family:Marcellus,Georgia,serif; font-size:15px; color:var(--vt-accent); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
 .vt-sd-mtitle span { color:var(--mantine-color-dimmed); font-size:12px; }
 .vt-sd-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
 .vt-sd-wd { text-align:center; font-size:11px; font-weight:600; color:var(--mantine-color-dimmed); }
-.vt-sd-day { position:relative; height:100%; min-height:22px; border:1px solid transparent; border-radius:8px; background:transparent; color:inherit; font-size:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; gap:0; padding:0; }
+.vt-sd-day { position:relative; width:100%; height:100%; min-height:16px; justify-self:stretch; align-self:stretch; border:1px solid transparent; border-radius:4px; background:transparent; color:inherit; font-size:13px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; gap:0; padding:0; }
 .vt-sd-day:hover { background:var(--vt-gold-chip); border-color:var(--vt-line); }
 .vt-sd-day.sun { color:var(--mantine-color-kumkum-7); font-weight:700; }
 .vt-sd-day.past { opacity:.45; }
 .vt-sd-day.today { border-color:var(--mantine-color-gold-5); background:var(--mantine-color-gold-1); font-weight:700; color:#2B0909; }
 .vt-sd-day.on { background:var(--mantine-color-kumkum-7); color:#FBF6EC; border-color:var(--mantine-color-kumkum-7); font-weight:700; opacity:1; }
 .vt-sd-sym { display:block; line-height:0; }
-.vt-sd-side { min-height:0; min-width:0; display:grid; grid-template-rows:minmax(150px,1fr) minmax(110px,1fr) auto; gap:8px; }
+.vt-sd-side { min-height:0; min-width:0; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) minmax(0,1.1fr); gap:10px; }
 .vt-sd-card { border:1px solid var(--vt-line); border-radius:12px; padding:8px 10px; background:var(--vt-surface); min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
 .vt-sd-list { flex:1 1 0; min-height:70px; overflow:auto; }
 .vt-sd-h { font-family:Marcellus,Georgia,serif; font-size:14px; font-weight:700; }
 .vt-sd-h span { font-family:inherit; font-weight:400; font-size:12px; color:var(--mantine-color-dimmed); }
-.vt-sd-row { display:flex; align-items:center; gap:6px; padding:2px 4px; border-radius:8px; border:1px solid transparent; }
-.vt-sd-row.sel { background:var(--vt-gold-chip); border-color:var(--vt-line); }
+.vt-sd-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; border:1px solid var(--vt-line); background:var(--vt-surface); }
+.vt-sd-row:hover { background:var(--vt-gold-chip); }
+.vt-sd-row.sel { background:var(--vt-gold-chip); border-color:var(--vt-accent); }
+.vt-sd-no { min-width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; background:var(--mantine-color-kumkum-7); color:#FBF6EC; flex:0 0 auto; }
 .vt-sd-rowsym { width:20px; display:grid; place-items:center; flex:0 0 auto; }
 .vt-sd-ev { display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:4px 8px; border:1px solid var(--vt-line); border-radius:10px; background:transparent; cursor:pointer; color:inherit; }
 .vt-sd-ev:hover { background:var(--vt-gold-chip); }
@@ -373,11 +376,11 @@ const CSS = `
 .vt-sd-evt em { font-size:11px; font-style:normal; color:var(--mantine-color-dimmed); }
 .vt-sd-foot { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; padding:8px 16px; border-top:1px solid var(--vt-line); background:var(--vt-surface); border-radius:0 0 var(--mantine-radius-lg) var(--mantine-radius-lg); }
 @media (max-width: 1000px) {
-  .vt-sd-body { grid-template-columns:1fr; grid-template-rows:auto; overflow:auto; }
+  .vt-sd-body { grid-template-rows:auto; overflow:auto; }
   .vt-sd-months { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); grid-template-rows:none; }
   .vt-sd-month .vt-sd-grid { grid-template-rows:none; }
-  .vt-sd-day { height:34px; }
-  .vt-sd-side { grid-template-rows:auto; }
+  .vt-sd-day { height:34px; width:34px; }
+  .vt-sd-side { grid-template-columns:1fr; }
   .vt-sd-card { min-height:auto; overflow:visible; }
   .vt-sd-list { flex:none; max-height:220px; }
 }
