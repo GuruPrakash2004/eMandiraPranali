@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActionIcon, Button, Chip, Group, Modal, ScrollArea, Select, Stack, Text, TextInput } from '@mantine/core'
+import { ActionIcon, Button, Chip, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
 import { DateInput } from '../../components/ui/AppDates'
 import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
@@ -18,10 +18,10 @@ const fmtShort = (iso) => dayjs(iso).format('DD/MM/YY')
 
 /**
  * Multiple Seva Dates Selection (legacy frmUtlGSevaDates), opened from the seva entry's date selection button.
- * Top: a year calendar, one card per month (today gold, Sundays maroon, Panchanga days carry their temple symbol);
- * click a day to add or remove it. Left: the chosen dates with remarks, Date Text, Clear All / Replace Rest. Middle: the
- * Panchanga events of the month you are on. Right: date range with weekday ticks, next month / year, days / weeks, and the
- * dates that carry a Panchanga detail. OK hands the dates and the Date Text back to the entry.
+ * One popup, no page scrolling: left the month calendar (compact, Panchanga days carry their temple symbol, click a day
+ * to add or remove it); right the chosen dates with remarks and Date Text, the Panchanga events of the month you are on,
+ * and the tools (date range with weekday ticks, next month / year, days / weeks, dates having a Panchanga detail).
+ * OK hands the dates and the Date Text back to the entry.
  */
 export default function SevaDatesDialog({ opened, onClose, dates, dateText, onApply }) {
   const today = dayjs().startOf('day')
@@ -71,7 +71,6 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
   }, [year])
 
   const have = new Set(list.map((d) => d.perform_date))
-  const sorted = (rows) => rows // the legacy list keeps the order dates were added in
 
   function addMany(isoList, newText) {
     const fresh = isoList.filter((iso, i) => !have.has(iso) && isoList.indexOf(iso) === i)
@@ -174,6 +173,11 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
 
   const todayIso = today.format('YYYY-MM-DD')
 
+  // the months always fit the calendar box without scrolling: 12 -> 4 x 3, fewer months -> fewer, larger cards
+  const n = months.length
+  const cols = n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 2 : n <= 6 ? 3 : n <= 9 ? 3 : 4
+  const rows = Math.ceil(n / cols)
+
   // a day on the calendar: Panchanga days carry their temple symbol instead of a colour
   function dayCell(iso, m) {
     const ev = eventOf[iso]
@@ -193,16 +197,16 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
         onClick={() => { setMonthOf(m.format('YYYY-MM')); toggleDay(iso) }}
       >
         <span className="vt-num">{dayjs(iso).date()}</span>
-        {ev && <span className="vt-sd-sym"><PanchangaSymbol name={ev.names?.[0] || ev.name} size={15} /></span>}
+        {ev && <span className="vt-sd-sym"><PanchangaSymbol name={ev.names?.[0] || ev.name} size={11} /></span>}
       </button>
     )
   }
 
   return (
-    <Modal opened={opened} onClose={onClose} size="min(1240px, 98vw)" radius="lg" padding={0} withCloseButton={false} centered
-      // a fixed-height column: header and the OK / Close bar stay put, only the middle scrolls
+    <Modal opened={opened} onClose={onClose} size="min(1180px, 98vw)" radius="lg" padding={0} withCloseButton={false} centered
+      // one fixed-height popup: the whole dialog fits the window, nothing scrolls at page level
       styles={{
-        content: { maxHeight: 'calc(100dvh - 32px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+        content: { maxHeight: 'calc(100dvh - 24px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
         body: { background: 'var(--vt-surface)', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
       }}>
       <div className="vt-sd">
@@ -220,8 +224,9 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
         </header>
 
         <div className="vt-sd-body">
-          <ScrollArea h="clamp(400px, 60dvh, 680px)" type="auto" className="vt-sd-cal" style={{ flex: '0 0 auto' }}>
-            <div className="vt-sd-months">
+          {/* calendar */}
+          <div className="vt-sd-cal">
+            <div className="vt-sd-months" style={{ '--sd-cols': cols, '--sd-rows': rows }}>
               {months.map((m) => {
                 const lead = m.day()
                 const dim = m.daysInMonth()
@@ -237,71 +242,70 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
                 )
               })}
             </div>
-          </ScrollArea>
+          </div>
 
-          <div className="vt-sd-panels">
+          <div className="vt-sd-side">
             {/* chosen dates */}
-            <section className="vt-sd-card">
-              <Group justify="space-between" mb={6}>
+            <section className="vt-sd-card vt-sd-chosen">
+              <Group justify="space-between" mb={4} wrap="nowrap">
                 <Text className="vt-sd-h">Selected dates <span>({list.length})</span></Text>
-                <Group gap={6}>
+                <Group gap={4} wrap="nowrap">
                   <Button size="compact-xs" variant="subtle" color="red" onClick={() => { setList([]); setText(''); setSel(null) }}>Clear All</Button>
                   <Button size="compact-xs" variant="subtle" color="kumkum" disabled={sel === null} onClick={replaceRest}>Replace Rest</Button>
                 </Group>
               </Group>
-              <TextInput size="xs" label="Date Text" description="Printed on the receipt" value={text} maxLength={250} onChange={(e) => setText(e.currentTarget.value)} mb={6} />
-              <ScrollArea h={170} type="auto">
+              <TextInput size="xs" label="Date Text" description="Printed on the receipt" value={text} maxLength={250} onChange={(e) => setText(e.currentTarget.value)} mb={4} />
+              <div className="vt-sd-list">
                 {list.length === 0 ? <Text size="sm" c="dimmed" p="xs">No dates yet. Click a day on the calendar or use the tools.</Text> : (
-                  <Stack gap={4}>
+                  <Stack gap={3}>
                     {list.map((d, i) => (
                       <div key={i} className={`vt-sd-row${sel === i ? ' sel' : ''}`} onClick={() => setSel(i)}>
-                        <DateInput size="xs" aria-label={`Date ${i + 1}`} valueFormat="DD/MM/YYYY" w={118} value={d.perform_date ? dayjs(d.perform_date).toDate() : null} onChange={(v) => { if (v) { setList((l) => l.map((x, xi) => (xi === i ? { ...x, perform_date: isoDate(v) } : x))); setText(ASSORTED) } }} />
-                        <span className="vt-sd-rowsym">{eventOf[d.perform_date] ? <PanchangaSymbol name={eventOf[d.perform_date].names?.[0] || eventOf[d.perform_date].name} size={20} /> : null}</span>
-                        <TextInput size="xs" aria-label={`Remarks ${i + 1}`} placeholder="Remarks" style={{ flex: 1 }} value={d.remarks} onFocus={() => setSel(i)} onChange={(e) => { const v = e.currentTarget.value; setList((l) => l.map((x, xi) => (xi === i ? { ...x, remarks: v } : x))) }} />
+                        <DateInput size="xs" aria-label={`Date ${i + 1}`} valueFormat="DD/MM/YYYY" w={112} value={d.perform_date ? dayjs(d.perform_date).toDate() : null} onChange={(v) => { if (v) { setList((l) => l.map((x, xi) => (xi === i ? { ...x, perform_date: isoDate(v) } : x))); setText(ASSORTED) } }} />
+                        <span className="vt-sd-rowsym">{eventOf[d.perform_date] ? <PanchangaSymbol name={eventOf[d.perform_date].names?.[0] || eventOf[d.perform_date].name} size={18} /> : null}</span>
+                        <TextInput size="xs" aria-label={`Remarks ${i + 1}`} placeholder="Remarks" style={{ flex: 1, minWidth: 0 }} value={d.remarks} onFocus={() => setSel(i)} onChange={(e) => { const v = e.currentTarget.value; setList((l) => l.map((x, xi) => (xi === i ? { ...x, remarks: v } : x))) }} />
                         <ActionIcon variant="subtle" color="red" size="sm" aria-label={`Remove date ${i + 1}`} onClick={(e) => { e.stopPropagation(); setList((l) => l.filter((_, xi) => xi !== i)); setText(ASSORTED); setSel(null) }}><X size={14} /></ActionIcon>
                       </div>
                     ))}
                   </Stack>
                 )}
-              </ScrollArea>
+              </div>
             </section>
 
             {/* panchanga of the month */}
-            <section className="vt-sd-card">
-              <Group justify="space-between" mb={6}>
+            <section className="vt-sd-card vt-sd-pan">
+              <Group justify="space-between" mb={4} wrap="nowrap">
                 <Text className="vt-sd-h">Panchanga <span>{dayjs(`${monthOf}-01`).format('MMMM YYYY')}</span></Text>
                 <Button size="compact-xs" variant="light" color="kumkum" leftSection={<Plus size={12} />} onClick={() => { window.open('/panchanga', '_blank'); notifications.show({ message: 'Add the Panchanga day in the new tab, then come back: the calendar refreshes by itself.', color: 'teal' }); setTimeout(refetchEvents, 1000) }}>Panchanga</Button>
               </Group>
-              <ScrollArea h={222} type="auto">
+              <div className="vt-sd-list">
                 {monthEvents.length === 0 ? <Text size="sm" c="dimmed" p="xs">No Panchanga days this month.</Text> : (
-                  <Stack gap={4}>
+                  <Stack gap={3}>
                     {monthEvents.map((e) => (
                       <button type="button" key={e.date} className={`vt-sd-ev${have.has(e.date) ? ' on' : ''}`} onClick={() => toggleDay(e.date, true)} title="Click to add or remove this date">
-                        <PanchangaSymbol name={e.names?.[0] || e.name} size={30} />
+                        <PanchangaSymbol name={e.names?.[0] || e.name} size={24} />
                         <span className="vt-sd-evt"><b>{e.name}</b><em>{dayjs(e.date).format('ddd, DD MMM YYYY')}</em></span>
                       </button>
                     ))}
                   </Stack>
                 )}
-              </ScrollArea>
+              </div>
             </section>
 
             {/* tools */}
-            <section className="vt-sd-card">
-              <Text className="vt-sd-h" mb={6}>Add dates</Text>
+            <section className="vt-sd-card vt-sd-tools">
+              <Text className="vt-sd-h" mb={4}>Add dates</Text>
               <Group align="flex-end" gap={6} wrap="nowrap">
                 <DateInput size="xs" label="From" valueFormat="DD/MM/YYYY" value={from} onChange={(v) => v && setFrom(v)} w={118} />
                 <DateInput size="xs" label="To" valueFormat="DD/MM/YYYY" value={to} onChange={(v) => v && setTo(v)} w={118} />
                 <Button size="xs" color="kumkum" onClick={onApplyRange}>Apply</Button>
               </Group>
-              <Group gap={4} mt={8} wrap="wrap">
+              <Group gap={4} mt={6} wrap="wrap">
                 <Chip.Group multiple value={['days', ...DAY_FLAGS.map(([k]) => k)].filter((k) => flags[k])} onChange={(vals) => { const next = new Set(vals); const had = new Set(['days', ...DAY_FLAGS.map(([k]) => k)].filter((k) => flags[k])); const added = [...next].find((k) => !had.has(k)); const removed = [...had].find((k) => !next.has(k)); if (added) toggleFlag(added, true); else if (removed) toggleFlag(removed, false) }}>
                   <Chip value="days" size="xs" color="kumkum" variant="light">All Days</Chip>
                   {DAY_FLAGS.map(([k, label]) => <Chip key={k} value={k} size="xs" color="kumkum" variant="light">{label.replace('All ', '')}</Chip>)}
                 </Chip.Group>
               </Group>
-              <div className="vt-sd-sep" />
-              <Group gap={6} wrap="wrap">
+              <Group gap={6} mt={6} wrap="wrap">
                 <Button size="compact-xs" variant="default" onClick={() => addNext('month')}>Add Next Month Date</Button>
                 <Button size="compact-xs" variant="default" onClick={() => addNext('year')}>Add Next Year Date</Button>
               </Group>
@@ -310,9 +314,8 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
                 <Button size="compact-xs" variant="default" onClick={addDays}>{nos ? `Add ${nos} Day(s)` : 'Add Days'}</Button>
                 <Button size="compact-xs" variant="default" onClick={addWeeks}>{nos ? `Add ${nos} Week(s)` : 'Add Weeks'}</Button>
               </Group>
-              <div className="vt-sd-sep" />
-              <Select size="xs" label="Dates having details" aria-label="Panchanga detail" searchable clearable data={names} value={detail} onChange={setDetail} placeholder="Within From - To" />
-              <Group gap={6} mt={6}>
+              <Select size="xs" mt={6} label="Dates having details" aria-label="Panchanga detail" searchable clearable data={names} value={detail} onChange={setDetail} placeholder="Within From - To" />
+              <Group gap={6} mt={6} wrap="wrap">
                 <Button size="compact-xs" variant="default" onClick={selectDetailFromToday}>Select Dates Having Details</Button>
                 <Button size="compact-xs" variant="default" onClick={addDaysWithDetail}>Add Days (with above Dtl)</Button>
               </Group>
@@ -324,7 +327,7 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
           <Text size="xs" c="dimmed">{list.length} date{list.length === 1 ? '' : 's'} selected</Text>
           <Group>
             <Button variant="default" leftSection={<X size={16} />} onClick={onClose}>Close</Button>
-            <Button color="kumkum" leftSection={<Check size={16} />} onClick={ok}>OK</Button>
+            <Button color="green" leftSection={<Check size={16} />} onClick={ok}>OK</Button>
           </Group>
         </footer>
       </div>
@@ -335,38 +338,47 @@ export default function SevaDatesDialog({ opened, onClose, dates, dateText, onAp
 
 const CSS = `
 .vt-sd { display:flex; flex-direction:column; flex:1; min-height:0; }
-.vt-sd-head { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 18px; background:linear-gradient(160deg,var(--vt-g1),var(--vt-g3)); color:#FBF6EC; border-radius:var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0; flex-wrap:wrap; }
-.vt-sd-title { font-family:Marcellus,Georgia,serif; font-size:20px; color:#F4E1A6; }
-.vt-sd-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:14px 18px 10px; display:flex; flex-direction:column; gap:12px; }
-.vt-sd-cal { border:1px solid var(--vt-line); border-radius:12px; background:var(--vt-sandal); }
-.vt-sd-months { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:14px; padding:14px; }
-.vt-sd-month { background:var(--vt-surface); border:1px solid var(--vt-line); border-radius:12px; padding:12px 12px 14px; transition:box-shadow .15s ease,border-color .15s ease; }
+.vt-sd-head { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; background:linear-gradient(160deg,var(--vt-g1),var(--vt-g3)); color:#FBF6EC; border-radius:var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0; flex-wrap:wrap; }
+.vt-sd-title { font-family:Marcellus,Georgia,serif; font-size:18px; color:#F4E1A6; }
+.vt-sd-body { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:10px; padding:10px 14px; overflow:auto; }
+.vt-sd-cal { min-height:0; min-width:0; overflow:hidden; border:1px solid var(--vt-line); border-radius:12px; background:var(--vt-sandal); display:flex; flex-direction:column; }
+.vt-sd-months { flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(var(--sd-cols,4),minmax(0,1fr)); grid-template-rows:repeat(var(--sd-rows,3),minmax(0,1fr)); gap:8px; padding:8px; }
+.vt-sd-month { min-height:0; min-width:0; display:flex; flex-direction:column; background:var(--vt-surface); border:1px solid var(--vt-line); border-radius:10px; padding:6px 8px 8px; transition:box-shadow .15s ease,border-color .15s ease; }
+.vt-sd-month .vt-sd-grid { flex:1 1 0; min-height:0; grid-template-rows:auto repeat(6,minmax(0,1fr)); gap:4px 2px; }
 .vt-sd-month.cur { border-color:var(--vt-accent); box-shadow:0 0 0 1px var(--vt-accent) inset; }
-.vt-sd-mtitle { font-family:Marcellus,Georgia,serif; font-size:18px; color:var(--vt-accent); text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px; }
-.vt-sd-mtitle span { color:var(--mantine-color-dimmed); font-size:14px; }
-.vt-sd-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
-.vt-sd-wd { text-align:center; font-size:12px; font-weight:600; color:var(--mantine-color-dimmed); padding:2px 0; }
-.vt-sd-day { position:relative; height:46px; border:1px solid transparent; border-radius:8px; background:transparent; color:inherit; font-size:15px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; gap:1px; padding:0; }
+.vt-sd-mtitle { font-family:Marcellus,Georgia,serif; font-size:15px; color:var(--vt-accent); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
+.vt-sd-mtitle span { color:var(--mantine-color-dimmed); font-size:12px; }
+.vt-sd-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
+.vt-sd-wd { text-align:center; font-size:11px; font-weight:600; color:var(--mantine-color-dimmed); }
+.vt-sd-day { position:relative; height:100%; min-height:22px; border:1px solid transparent; border-radius:8px; background:transparent; color:inherit; font-size:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; gap:0; padding:0; }
 .vt-sd-day:hover { background:var(--vt-gold-chip); border-color:var(--vt-line); }
 .vt-sd-day.sun { color:var(--mantine-color-kumkum-7); font-weight:700; }
 .vt-sd-day.past { opacity:.45; }
 .vt-sd-day.today { border-color:var(--mantine-color-gold-5); background:var(--mantine-color-gold-1); font-weight:700; color:#2B0909; }
 .vt-sd-day.on { background:var(--mantine-color-kumkum-7); color:#FBF6EC; border-color:var(--mantine-color-kumkum-7); font-weight:700; opacity:1; }
-.vt-sd-sym { display:block; margin-top:-2px; }
-.vt-sd-panels { display:grid; grid-template-columns:minmax(280px,1.15fr) minmax(230px,.85fr) minmax(300px,1fr); gap:12px; }
-.vt-sd-card { border:1px solid var(--vt-line); border-radius:12px; padding:10px 12px; background:var(--vt-surface); min-width:0; }
-.vt-sd-h { font-family:Marcellus,Georgia,serif; font-size:15px; font-weight:700; }
+.vt-sd-sym { display:block; line-height:0; }
+.vt-sd-side { min-height:0; min-width:0; display:grid; grid-template-rows:minmax(150px,1fr) minmax(110px,1fr) auto; gap:8px; }
+.vt-sd-card { border:1px solid var(--vt-line); border-radius:12px; padding:8px 10px; background:var(--vt-surface); min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+.vt-sd-list { flex:1 1 0; min-height:70px; overflow:auto; }
+.vt-sd-h { font-family:Marcellus,Georgia,serif; font-size:14px; font-weight:700; }
 .vt-sd-h span { font-family:inherit; font-weight:400; font-size:12px; color:var(--mantine-color-dimmed); }
-.vt-sd-row { display:flex; align-items:center; gap:6px; padding:3px 4px; border-radius:8px; border:1px solid transparent; }
+.vt-sd-row { display:flex; align-items:center; gap:6px; padding:2px 4px; border-radius:8px; border:1px solid transparent; }
 .vt-sd-row.sel { background:var(--vt-gold-chip); border-color:var(--vt-line); }
-.vt-sd-rowsym { width:22px; display:grid; place-items:center; }
-.vt-sd-ev { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:6px 8px; border:1px solid var(--vt-line); border-radius:10px; background:transparent; cursor:pointer; color:inherit; }
+.vt-sd-rowsym { width:20px; display:grid; place-items:center; flex:0 0 auto; }
+.vt-sd-ev { display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:4px 8px; border:1px solid var(--vt-line); border-radius:10px; background:transparent; cursor:pointer; color:inherit; }
 .vt-sd-ev:hover { background:var(--vt-gold-chip); }
 .vt-sd-ev.on { background:var(--vt-gold-chip); border-color:var(--vt-accent); }
 .vt-sd-evt { display:flex; flex-direction:column; min-width:0; }
-.vt-sd-evt b { font-size:13px; }
+.vt-sd-evt b { font-size:12px; }
 .vt-sd-evt em { font-size:11px; font-style:normal; color:var(--mantine-color-dimmed); }
-.vt-sd-sep { height:1px; background:var(--vt-line); margin:10px 0; }
-.vt-sd-foot { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; padding:10px 18px 12px; border-top:1px solid var(--vt-line); background:var(--vt-surface); border-radius:0 0 var(--mantine-radius-lg) var(--mantine-radius-lg); }
-@media (max-width: 1000px) { .vt-sd-panels { grid-template-columns:1fr; } }
+.vt-sd-foot { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; padding:8px 16px; border-top:1px solid var(--vt-line); background:var(--vt-surface); border-radius:0 0 var(--mantine-radius-lg) var(--mantine-radius-lg); }
+@media (max-width: 1000px) {
+  .vt-sd-body { grid-template-columns:1fr; grid-template-rows:auto; overflow:auto; }
+  .vt-sd-months { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); grid-template-rows:none; }
+  .vt-sd-month .vt-sd-grid { grid-template-rows:none; }
+  .vt-sd-day { height:34px; }
+  .vt-sd-side { grid-template-rows:auto; }
+  .vt-sd-card { min-height:auto; overflow:visible; }
+  .vt-sd-list { flex:none; max-height:220px; }
+}
 `

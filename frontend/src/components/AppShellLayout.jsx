@@ -312,6 +312,8 @@ export default function AppShellLayout() {
 
   // A query (not a one-off fetch) so "Refresh from Doc Designer" re-reads the menu too
   const { data: menuRows } = useQuery({ queryKey: ['menu'], queryFn: getMenu, staleTime: 5 * 60_000 })
+  // "Analytical Dashboard" follows the Seva Analytics row of Customise Menu (MenuShow), like every other screen
+  const analyticsOn = (menuRows || []).some((m) => m.caption === 'Seva Analytics')
   // The catalog reports (Complete Day, Detailed Collection, Seva Issue, Kanike...) are reached from the Subsidiary Reports
   // page itself, so the sidebar lists only the real menu entries.
   useEffect(() => {
@@ -592,7 +594,7 @@ export default function AppShellLayout() {
         {rail ? (
           <div className="vt-side-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '0.75rem 0.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <RailLink to="/" label="Dashboard" icon={LayoutDashboard} active={location.pathname === '/'} />
-            <RailLink to="/analytics-hub" label="Analytical Dashboard" icon={BarChart3} active={location.pathname === '/analytics-hub'} />
+            {analyticsOn && <RailLink to="/analytics-hub" label="Analytical Dashboard" icon={BarChart3} active={location.pathname === '/analytics-hub'} />}
             <div className="vt-rail-sep" />
             <RailGroup label="Favourites" icon={Star} active={validFavs.some((f) => isCurrentPath(f.to))}>
               {validFavs.length === 0 && <Menu.Label>Pin screens from the full menu</Menu.Label>}
@@ -627,7 +629,7 @@ export default function AppShellLayout() {
             {/* Dashboard isn't a MstMenu row in the legacy app, so it sits outside the metadata tree (Reports is a normal menu group below). */}
             <div style={{ marginBottom: 8 }}>
               <NavLink component={Link} to="/" label="Dashboard" active={location.pathname === '/'} leftSection={<LayoutDashboard size={17} />} />
-              <NavLink component={Link} to="/analytics-hub" label="Analytical Dashboard" active={location.pathname === '/analytics-hub'} leftSection={<BarChart3 size={17} />} />
+              {analyticsOn && <NavLink component={Link} to="/analytics-hub" label="Analytical Dashboard" active={location.pathname === '/analytics-hub'} leftSection={<BarChart3 size={17} />} />}
             </div>
 
             {/* Favourites: screens the user pinned with the star on any row below (saved per user, in this browser). */}

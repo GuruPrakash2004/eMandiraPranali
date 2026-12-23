@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import * as sevaApi from '../../api/endpoints/seva'
 import * as donationApi from '../../api/endpoints/donation'
 import * as hallApi from '../../api/endpoints/hall'
+import { getMenu } from '../../api/endpoints/meta'
 import { useAuth } from '../../hooks/useAuth'
 import HeroVisual from '../../components/HeroVisual'
 import StatCard from '../../components/ui/StatCard'
@@ -31,6 +32,8 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const today = dayjs().format('YYYY-MM-DD')
 
+  const { data: menuRows } = useQuery({ queryKey: ['menu'], queryFn: getMenu, staleTime: 5 * 60_000 })
+  const analyticsOn = (menuRows || []).some((m) => m.caption === 'Seva Analytics')
   const { data: sevas, isLoading: sevasLoading, isError: sevasError } = useQuery({ queryKey: ['dashboard', 'sevas'], queryFn: () => sevaApi.listSevas({ top: 50 }) })
   const { data: donations, isLoading: donLoading, isError: donError } = useQuery({ queryKey: ['dashboard', 'donations'], queryFn: () => donationApi.listDonations({ top: 50 }) })
   const { data: bookings, isLoading: bookLoading } = useQuery({ queryKey: ['dashboard', 'hall-bookings'], queryFn: () => hallApi.listBookings({ top: 50 }) })
@@ -101,7 +104,7 @@ export default function DashboardPage() {
           Quick Actions
         </Title>
         <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="sm">
-          {QUICK_ACTIONS.map((a) => (
+          {QUICK_ACTIONS.filter((a) => a.to !== '/analytics-hub' || analyticsOn).map((a) => (
             <UnstyledButton
               key={a.label}
               component={Link}
