@@ -57,11 +57,16 @@ class SevaInput:
     split: list | None = None  # split payment: [split_payment.SplitPart, ...] - the bill is paid in parts by different modes
     bill_seq: int | None = None  # the number typed in the bill-number box (new entry only): this save gets it, later ones continue from it
     amount: float | None = None  # the Amount box, typed instead of Rate x days (open-rate sevas have a master amount of 0; the legacy then stores SevaRate 0 and the typed TotalAmt)
+    extra_skip: tuple = ()  # Direct Print: devotee-identity codes (KNAME/GOTHRAID/NAKSHATRAID/RASHIID) the Designer's mandatory check must not enforce
 
 
 # Codes this service owns: whatever the browser sends for them is ignored.
 SYSTEM_CODES = ("ISSUEDBY", "GRPSEVAID")
 BOOKS = ("Cash", "Bank", "Card")
+# Direct Print (walk-in devotee, Global Settings > Other Settings > Direct Print): its quick form only ever asks for
+# Sannidhi, Seva and Doner Group - none of these are collected, so the Designer's "mandatory" rule on them must not
+# block the save (Payment still gets its Designer default, e.g. Cash, same as any other blank-but-not-mandatory field).
+DIRECT_PRINT_SKIP_CODES = ("KNAME", "GOTHRAID", "NAKSHATRAID", "RASHIID", "SECKNAME", "SECNAKSHATRAID", "SECRASHIID", "MOBNUM", "RMKS", "PAYMENT", "REFNO", "GRPSEVAID")
 
 
 def _auto_receipt_enabled(conn: Connection) -> bool:
@@ -91,8 +96,9 @@ def validate(data: SevaInput, fy: FinancialYear, rows: list[dict], values: dict)
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Duplicate date {d.perform_date:%d-%b-%Y}")
         seen.add(d.perform_date)
     # Mandatory / list / width rules are the temple's own, read from UtlDocDsgrFlds (e.g. REFNO mandatory for UPI,
-    # MOBNUM mandatory for non-Cash payment) — nothing is hard-coded per field here.
-    doc_rules.validate(rows, values, skip=SYSTEM_CODES, fy=fy)  # Name included: blank only when the Designer says it is not mandatory
+    # MOBNUM mandatory for non-Cash payment) — nothing is hard-coded per field here. Direct Print adds the devotee-
+    # identity codes to skip (Name included otherwise: blank only when the Designer says it is not mandatory).
+    doc_rules.validate(rows, values, skip=SYSTEM_CODES + tuple(data.extra_skip), fy=fy)
 
 
 def lookup_devotee(conn: Connection, *, mobile: str, name: str | None = None) -> dict | None:

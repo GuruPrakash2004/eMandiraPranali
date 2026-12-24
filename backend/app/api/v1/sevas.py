@@ -13,6 +13,7 @@ from app.core.security import CurrentUser, get_current_user, require_right
 from app.meta.menu import RIGHT_ADD, RIGHT_DELETE, RIGHT_EDIT, RIGHT_VIEW
 from app.api.v1.split_payments import SplitPartIn, to_parts
 from app.services import seva as seva_service
+from app.services import direct_print_templates
 
 router = APIRouter(prefix="/sevas", tags=["sevas"])
 
@@ -33,6 +34,7 @@ class SevaCreateRequest(BaseModel):
     bill_seq: int | None = None  # number typed in the bill-number box (create only)
     extra_seva_ids: list[int] = []  # more sevas for the same devotee: each becomes its own bill (create only)
     split_payments: list[SplitPartIn] | None = None  # the bill paid in parts by different modes (new table WebSplitPayment)
+    direct_print: bool = False  # Direct Print (walk-in devotee): KNAME/GOTHRAID/NAKSHATRAID/RASHIID stay blank even if the Designer marks them mandatory
 
 
 class CancelRequest(BaseModel):
@@ -111,6 +113,64 @@ def next_no(
     return seva_service.preview_no(conn, sannidhi_id=sannidhi_id, fy=fy)
 
 
+# -- Direct Print templates (fast printing: a saved preset fires a bill + print with no form) — these literal routes
+# must stay ahead of the "/{seva_id}" routes below, or "direct-print-templates" would be parsed as a seva id.
+class DirectPrintTemplateCreate(BaseModel):
+    name: str
+    fields: dict  # the same Designer fields Direct Print's own Save sends (devotee-identity codes excluded)
+    rate: float | None = None  # open-rate sevas: the rate typed when the template was saved
+
+
+@router.get("/direct-print-templates")
+def list_direct_print_templates(conn: Connection = Depends(get_conn), _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD))):
+    return direct_print_templates.list_templates(conn)
+
+
+@router.post("/direct-print-templates", status_code=201)
+def create_direct_print_template(body: DirectPrintTemplateCreate, user: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD))):
+    with with_transaction() as conn:
+        return direct_print_templates.create_template(conn, name=body.name, fields=body.fields, rate=body.rate, user_code=user.user_code)
+
+
+@router.put("/direct-print-templates/{template_id}")
+def update_direct_print_template(template_id: int, body: DirectPrintTemplateCreate, _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD))):
+    with with_transaction() as conn:
+        return direct_print_templates.update_template(conn, template_id, name=body.name, fields=body.fields, rate=body.rate)
+
+
+@router.delete("/direct-print-templates/{template_id}")
+def delete_direct_print_template(template_id: int, _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD))):
+    with with_transaction() as conn:
+        direct_print_templates.delete_template(conn, template_id)
+    return {"message": "Template removed"}
+
+
+@router.post("/direct-print-templates/{template_id}/default")
+def set_default_direct_print_template(template_id: int, _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD))):
+    """The one template the Seva Entry header pill shows and fires with no modal at all."""
+    with with_transaction() as conn:
+        direct_print_templates.set_default_template(conn, template_id)
+    return {"message": "Set as default"}
+
+
+@router.delete("/direct-print-templates/{template_id}/default")
+def clear_default_direct_print_template(template_id: int, _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD))):
+    with with_transaction() as conn:
+        direct_print_templates.clear_default_template(conn, template_id)
+    return {"message": "Default cleared"}
+
+
+@router.post("/direct-print-templates/{template_id}/print", status_code=201)
+def print_direct_print_template(
+    template_id: int,
+    fy: FinancialYear = Depends(get_user_fy),
+    user: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_ADD)),
+):
+    """Fast print: creates today's bill straight from the template, no form - then the client prints it at once."""
+    with with_transaction() as conn:
+        return direct_print_templates.use_template(conn, template_id, fy=fy, user_code=user.user_code)
+
+
 @router.get("/{seva_id}")
 def get_seva(seva_id: int, conn: Connection = Depends(get_conn), _: CurrentUser = Depends(require_right(seva_service.DOC_ID, RIGHT_VIEW))):
     return seva_service.get(conn, seva_id)
@@ -132,6 +192,7 @@ def create_seva(
         amount=body.amount,
         split=to_parts(body.split_payments),
         bill_seq=body.bill_seq,
+        extra_skip=seva_service.DIRECT_PRINT_SKIP_CODES if body.direct_print else (),
     )
     with with_transaction() as conn:
         if body.extra_seva_ids:

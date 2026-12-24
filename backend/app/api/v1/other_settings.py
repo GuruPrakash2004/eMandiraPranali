@@ -10,6 +10,7 @@ from app.core.db import get_conn, with_transaction
 from app.core.security import CurrentUser, get_current_user
 from app.services import other_settings as svc
 from app.services import print_audit_settings
+from app.services import direct_print_settings
 
 router = APIRouter(prefix="/settings/other", tags=["settings"])
 
@@ -270,6 +271,23 @@ def put_print_audit(body: PrintAuditSettings, user: CurrentUser = Depends(admin)
                 conn, entity="PrintAudit", entity_id=0, action="M", user_code=user.user_code,
                 details=f"Reprint monitoring turned {'ON' if st['enabled'] else 'OFF'}",
             )
+    return {"message": "Updated successfully.", **st}
+
+
+# -- Direct Print (Seva Entry): quick-entry button for a walk-in devotee, no name/gothra/nakshatra/rashi recorded.
+# GET is open to any signed-in user (it decides whether their Seva Entry screen shows the button); only ADMIN can change it.
+class DirectPrintSettings(BaseModel):
+    enabled: bool = False
+
+
+@router.get("/direct-print")
+def get_direct_print(_: CurrentUser = Depends(get_current_user)):
+    return direct_print_settings.get()
+
+
+@router.put("/direct-print")
+def put_direct_print(body: DirectPrintSettings, _: CurrentUser = Depends(admin)):
+    st = direct_print_settings.save(body.model_dump())
     return {"message": "Updated successfully.", **st}
 
 

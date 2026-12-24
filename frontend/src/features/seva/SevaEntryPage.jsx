@@ -7,16 +7,20 @@ import { useHotkeys } from 'react-hotkeys-hook'
 import SevakartharuModal from './SevakartharuModal'
 import GroupSevaModal from './GroupSevaModal'
 import DocNavBar from '../../components/ui/DocNavBar'
-import { Badge, Button, Card, Checkbox, Group, NumberInput, Stack, Table, Text, TextInput, Title, ActionIcon } from '@mantine/core'
+import { Badge, Button, Card, Checkbox, Group, NumberInput, Stack, Table, Text, TextInput, Title, ActionIcon, Tooltip } from '@mantine/core'
 import { DateInput } from '../../components/ui/AppDates'
-import { Trash2, Search, Receipt, CalendarPlus, CalendarRange, Users, Copy, Printer } from 'lucide-react'
+import { Trash2, Search, Receipt, CalendarPlus, CalendarRange, Users, Copy, Printer, Settings2, Zap } from 'lucide-react'
 import dayjs from 'dayjs'
 import { notifications } from '@mantine/notifications'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as sevaApi from '../../api/endpoints/seva'
 import * as mastersApi from '../../api/endpoints/masters'
+import * as otherSettingsApi from '../../api/endpoints/otherSettings'
 import useDirectPrint from '../../hooks/useDirectPrint'
+import useRowPrint from '../../hooks/useRowPrint'
+import useRights from '../../hooks/useRights'
 import ExtraSevas from './ExtraSevas'
+import DirectPrintDialog from './DirectPrintDialog'
 import PrintPickerModal from '../../components/PrintPickerModal'
 import { handleAfterSave, loadFormats, pickFormat, printErrorMessage, printNow, rememberFormat, printByClick } from '../../lib/printing'
 import SplitPaymentPanel, { refRequiredModes, splitError, splitFromSaved, splitPayload } from '../../components/ui/SplitPaymentPanel'
@@ -93,6 +97,30 @@ export default function SevaEntryPage() {
   const [regular, setRegular] = useState(false) // legacy "Regular Devotee" tick (TrnHdrSEVA.RegularD)
   const rules = useDocRules(DOC_ID)
   const [stamp, setStamp] = useState(null) // legacy CANCELLED / AUTHORISED labels of the record being viewed
+  const [directOpen, setDirectOpen] = useState(false) // the Direct Print dialog (walk-in devotee, no name recorded)
+  const [firingDefault, setFiringDefault] = useState(false) // the header pill's own default-template fast print
+  const rights = useRights()
+  const { data: directPrintSettings } = useQuery({ queryKey: ['other-direct-print'], queryFn: otherSettingsApi.getDirectPrint, staleTime: 60_000 })
+  const { data: directPrintTemplates = [] } = useQuery({ queryKey: ['direct-print-templates'], queryFn: sevaApi.listDirectPrintTemplates, enabled: Boolean(directPrintSettings?.enabled) })
+  const defaultDirectTemplate = directPrintTemplates.find((t) => t.is_default) || null
+  const rpDefault = useRowPrint(DOC_ID, 'Seva Receipt')
+
+  // The header pill's left side: fires the default template straight away (no modal); with none set, it opens the
+  // Direct Print list instead so the cashier can pick/set one.
+  async function fireDefaultTemplate() {
+    if (!defaultDirectTemplate) return setDirectOpen(true)
+    setFiringDefault(true)
+    try {
+      const res = await sevaApi.useDirectPrintTemplate(defaultDirectTemplate.id)
+      rpDefault.print(res.seva_id)
+      queryClient.invalidateQueries({ queryKey: ['sevas'] })
+      queryClient.invalidateQueries({ queryKey: ['seva-next-no'] })
+    } catch (err) {
+      notifications.show({ title: 'Could not print', message: err?.response?.data?.detail || 'Save failed', color: 'red' })
+    } finally {
+      setFiringDefault(false)
+    }
+  }
 
   const [idle, setIdle] = useState(true) // the screen opens empty and locked (also after Cancel) until New is pressed
   const readOnly = (Boolean(viewId) && !editing) || idle
@@ -514,19 +542,21 @@ export default function SevaEntryPage() {
             </Text>
           </div>
         </Group>
-        {/* the cursor starts in the first form field, not on the document date (data-no-autofocus) */}
-        <DocNoDate
-          docId={DOC_ID}
-          queryExtra={String(values.SANNIDHIID || 0)}
-          fetchNo={() => sevaApi.nextSevaNo(values.SANNIDHIID || 0).then((r) => ({ short_form: 'SEVA', prefix: String(r.seva_no).slice(2, -5), seq: parseInt(String(r.seva_no).slice(-5), 10) || 0, print_no: r.print_no || r.seva_no }))}
-          viewNo={viewId ? viewNo : ''}
-          onGoto={editing ? undefined : gotoNo}
-          seqOverride={!viewId ? billSeq : null}
-          enabled={!idle}
-          date={docDate}
-          onDate={setDocDate}
-          dateDisabled={readOnly || !rules.edit_doc_date}
-        />
+        <Group gap="sm" align="center" wrap="wrap">
+          {/* the cursor starts in the first form field, not on the document date (data-no-autofocus) */}
+          <DocNoDate
+            docId={DOC_ID}
+            queryExtra={String(values.SANNIDHIID || 0)}
+            fetchNo={() => sevaApi.nextSevaNo(values.SANNIDHIID || 0).then((r) => ({ short_form: 'SEVA', prefix: String(r.seva_no).slice(2, -5), seq: parseInt(String(r.seva_no).slice(-5), 10) || 0, print_no: r.print_no || r.seva_no }))}
+            viewNo={viewId ? viewNo : ''}
+            onGoto={editing ? undefined : gotoNo}
+            seqOverride={!viewId ? billSeq : null}
+            enabled={!idle}
+            date={docDate}
+            onDate={setDocDate}
+            dateDisabled={readOnly || !rules.edit_doc_date}
+          />
+        </Group>
       </Group>
 
       <EntryLayout
@@ -745,13 +775,64 @@ export default function SevaEntryPage() {
         }
       />
 
-      <DocNavBar docId={DOC_ID} currentId={viewId} viewLabel={viewNo} lastSaved={lastSaved ? { id: lastSaved.seva_id, label: lastSaved.seva_no } : null} onLoad={viewRecord} onNew={startNew} showNew={Boolean(viewId) && !editing} entryMode={!viewId && !idle} newOnly={idle} cancelEditLabel="Cancel" onCancelEntry={cancelEntry} onDelete={deleteSeva} onClose={() => navigate('/')} onEdit={startEdit} onCancelEdit={cancelEdit} onSave={() => onSave('auto')} onPrint={() => printWithFormat(pickFormat(printFormats))} printFormats={printFormats} onPrintFormat={printWithFormat} saving={saving} editing={editing} search={findSevas} alertify={alertify.nav} />
+      <DocNavBar
+        docId={DOC_ID}
+        currentId={viewId}
+        viewLabel={viewNo}
+        lastSaved={lastSaved ? { id: lastSaved.seva_id, label: lastSaved.seva_no } : null}
+        onLoad={viewRecord}
+        onNew={startNew}
+        showNew={Boolean(viewId) && !editing}
+        entryMode={!viewId && !idle}
+        newOnly={idle}
+        cancelEditLabel="Cancel"
+        onCancelEntry={cancelEntry}
+        onDelete={deleteSeva}
+        onClose={() => navigate('/')}
+        onEdit={startEdit}
+        onCancelEdit={cancelEdit}
+        onSave={() => onSave('auto')}
+        onPrint={() => printWithFormat(pickFormat(printFormats))}
+        printFormats={printFormats}
+        onPrintFormat={printWithFormat}
+        saving={saving}
+        editing={editing}
+        search={findSevas}
+        alertify={alertify.nav}
+        extraActions={
+          directPrintSettings?.enabled && rights.add && (
+            <Button.Group>
+              <Tooltip label={defaultDirectTemplate ? `Print "${defaultDirectTemplate.name}" now` : 'Set up Direct Print templates'} withArrow>
+                <Button variant="light" color="kumkum" leftSection={<Zap size={16} />} loading={firingDefault} onClick={fireDefaultTemplate}>
+                  {defaultDirectTemplate ? defaultDirectTemplate.name : 'Direct Print'}
+                </Button>
+              </Tooltip>
+              <Tooltip label="Direct Print templates" withArrow>
+                <Button variant="light" color="kumkum" px="xs" aria-label="Direct Print templates" onClick={() => setDirectOpen(true)}>
+                  <Settings2 size={16} />
+                </Button>
+              </Tooltip>
+            </Button.Group>
+          )
+        }
+      />
       <SevaDatesDialog opened={rangeOpen} onClose={() => setRangeOpen(false)} dates={dates} dateText={daysTextFor === JSON.stringify(dates.map((d) => d.perform_date)) ? daysText : ''} onApply={applyDatesDialog} />
       <CopyFromDialog opened={copyOpen} onClose={() => setCopyOpen(false)} docName="Seva Entry" search={findSevas} onLoad={copyFrom} />
       {alertify.modal}
       <GroupSevaModal opened={groupOpen} onClose={() => setGroupOpen(false)} fields={fieldsPayload()} docDate={isoDate(docDate)} dates={dates} onDone={() => { refetch(); setDates(todayDates()); setDatesPicked(false) }} />
       <SevakartharuModal opened={pickOpen} onClose={() => setPickOpen(false)} onPick={applyDevotee} initialName={values.KNAME || ''} />
       <PrintPickerModal opened={Boolean(printFor)} onClose={closePrint} docId={DOC_ID} recordId={printFor} moreIds={printRest} title={printRest.length ? `Seva Receipt (${printRest.length + 1} bills)` : 'Seva Receipt'} initialOption={printOption} />
+      <DirectPrintDialog
+        opened={directOpen}
+        onClose={() => {
+          setDirectOpen(false)
+          queryClient.invalidateQueries({ queryKey: ['sevas'] })
+          queryClient.invalidateQueries({ queryKey: ['seva-next-no'] })
+          queryClient.invalidateQueries({ queryKey: ['direct-print-templates'] })
+          refetch()
+        }}
+      />
+      {rpDefault.dialog}
     </Stack>
   )
 }

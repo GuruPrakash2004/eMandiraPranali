@@ -104,6 +104,19 @@ _TABLES: dict[str, str] = {
         );
         CREATE INDEX IX_WebPrintLog_Record ON dbo.WebPrintLog (DocID, RecordID, PrintID);
         CREATE INDEX IX_WebPrintLog_Day ON dbo.WebPrintLog (AtLocal DESC) INCLUDE (UserCode, Kind, CopyNo)""",
+    "WebDirectPrintTemplate": """
+        CREATE TABLE dbo.WebDirectPrintTemplate (
+            TemplateID    int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+            Name          nvarchar(150)  NOT NULL,
+            FieldsJson    nvarchar(max)  NOT NULL,
+            Rate          numeric(18,2)  NULL,
+            SannidhiText  nvarchar(200)  NULL,
+            SevaText      nvarchar(200)  NULL,
+            IsDefault     char(1)        NOT NULL DEFAULT ('N'),
+            SortOrder     int            NOT NULL DEFAULT (0),
+            CreatedBy     nvarchar(50)   NULL,
+            CreatedOn     datetime2      NOT NULL DEFAULT (SYSUTCDATETIME())
+        )""",
 }
 
 _ASK_MENU = """

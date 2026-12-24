@@ -38,6 +38,9 @@ export const saveMisc = (body) => put(`${B}/misc`, body)
 export const getPrintAudit = () => get(`${B}/print-audit`)
 export const savePrintAudit = (body) => put(`${B}/print-audit`, body)
 
+export const getDirectPrint = () => get(`${B}/direct-print`)
+export const saveDirectPrint = (body) => put(`${B}/direct-print`, body)
+
 export const listFilterDocuments = (kind) => get(`${B}/filter-settings/documents`, { params: { kind } })
 export const getFilter = (docId) => get(`${B}/filter-settings/${docId}`)
 export const saveFilter = (docId, items) => put(`${B}/filter-settings/${docId}`, items)

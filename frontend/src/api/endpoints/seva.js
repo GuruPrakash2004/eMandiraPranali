@@ -15,3 +15,12 @@ export const groupSevaMembers = (grpId, sevaId) => get(`/sevas/group-seva/${grpI
 export const groupSevaGenerate = (body) => post('/sevas/group-seva/generate', body)
 export const getSiblings = (id) => get(`/sevas/${id}/siblings`)
 export const addMoreSevas = (id, extraSevaIds) => post(`/sevas/${id}/more`, { extra_seva_ids: extraSevaIds })
+
+// Direct Print templates: saved presets for fast, no-form printing (Seva Entry > Direct Print)
+export const listDirectPrintTemplates = () => get('/sevas/direct-print-templates')
+export const createDirectPrintTemplate = (body) => post('/sevas/direct-print-templates', body)
+export const updateDirectPrintTemplate = (id, body) => put(`/sevas/direct-print-templates/${id}`, body)
+export const deleteDirectPrintTemplate = (id) => del(`/sevas/direct-print-templates/${id}`)
+export const useDirectPrintTemplate = (id) => post(`/sevas/direct-print-templates/${id}/print`)
+export const setDefaultDirectPrintTemplate = (id) => post(`/sevas/direct-print-templates/${id}/default`)
+export const clearDefaultDirectPrintTemplate = (id) => del(`/sevas/direct-print-templates/${id}/default`)

@@ -654,6 +654,46 @@ export function PrintAuditDialog({ onClose }) {
   )
 }
 
+// ------------------------------------------------------------------------------------------------- Direct Print (Seva)
+/**
+ * Quick-entry button on Seva Entry for a walk-in devotee: pick the Sannidhi and Seva, save and print straight away,
+ * with Name / Gothra / Nakshatra / Rashi left blank on the receipt. Off by default (not a legacy feature). See
+ * backend/app/services/direct_print_settings.py and frontend/src/features/seva/DirectPrintDialog.jsx.
+ */
+export function DirectPrintSettingsDialog({ onClose }) {
+  const qc = useQueryClient()
+  const { data } = useQuery({ queryKey: ['other-direct-print'], queryFn: api.getDirectPrint, staleTime: 0 })
+  const [f, setF] = useState(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { if (data) setF(data) }, [data])
+  async function save() {
+    setSaving(true)
+    try {
+      const r = await api.saveDirectPrint(f)
+      ok(r.message)
+      qc.invalidateQueries({ queryKey: ['other-direct-print'] })
+      onClose()
+    } catch (e) { fail(say(e, 'Error during save')) } finally { setSaving(false) }
+  }
+  return (
+    <Modal opened onClose={onClose} size="md" radius="lg" title={<Title>Direct Print (Seva Entry)</Title>}>
+      {!f ? <Text size="sm" c="dimmed">Loading...</Text> : (
+        <Stack gap="sm">
+          <Text size="sm" c="dimmed">
+            Adds a "Direct Print" button on Seva Entry for a walk-in devotee: pick the Sannidhi and Seva, save and
+            print straight away — Name, Gothra, Nakshatra and Rashi are left blank on the receipt.
+          </Text>
+          <Checkbox color="kumkum" label="Show the Direct Print button on Seva Entry" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.currentTarget.checked })} />
+          <Group justify="flex-end">
+            <Button color="kumkum" leftSection={<Save size={16} />} loading={saving} onClick={save}>Save</Button>
+            <Button variant="default" onClick={onClose}>Cancel</Button>
+          </Group>
+        </Stack>
+      )}
+    </Modal>
+  )
+}
+
 // ------------------------------------------------------------------------------------------------------ Filter Settings
 /** Legacy FrmUtlFilterSettings: for a master or transaction document, which text columns its search can be filtered on. */
 export function FilterSettingsDialog({ onClose }) {

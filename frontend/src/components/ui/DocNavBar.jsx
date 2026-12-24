@@ -22,7 +22,7 @@ import { AlertifyMark } from '../../features/alertify/AlertifyLogo'
  *   onNew()    - go back to a blank entry
  *   search     - async (text) => [{ id, label, sub }] used by Find
  */
-export default function DocNavBar({ docId, currentId, viewLabel, onLoad, onNew, onEdit, onCancelEdit, onSave, saving = false, editing = false, showNew = true, search, prefix = '', extraOptions = [], onCancelDoc, onDelete, lastSaved = null, alertify = null, entryMode = false, newOnly = false, onSavePrint, onCancelEntry, onClose, onPrint, printFormats = [], onPrintFormat, cancelEditLabel = 'Cancel edit' }) {
+export default function DocNavBar({ docId, currentId, viewLabel, onLoad, onNew, onEdit, onCancelEdit, onSave, saving = false, editing = false, showNew = true, search, prefix = '', extraOptions = [], onCancelDoc, onDelete, lastSaved = null, alertify = null, entryMode = false, newOnly = false, onSavePrint, onCancelEntry, onClose, onPrint, printFormats = [], onPrintFormat, cancelEditLabel = 'Cancel edit', extraActions = null }) {
   const [findOpen, setFindOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -122,6 +122,7 @@ export default function DocNavBar({ docId, currentId, viewLabel, onLoad, onNew, 
                 List
               </Button>
             )}
+            {!entryMode && extraActions}
             {!entryMode && alertify?.enabled && (
               <Tooltip label={alertify.ready ? 'Create an Alertify reminder from this bill' : (alertify.hint || 'Fill the bill details first')} withArrow>
                 <Button
